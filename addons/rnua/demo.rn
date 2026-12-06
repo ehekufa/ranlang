@@ -1,0 +1,10 @@
+import "rnua.rnc";
+
+fn main() {
+    let result = rnua_run_file("trace.lua");
+    match result {
+        RnuaResult::Done => { print("Ran: LuaJIT finished"); },
+        RnuaResult::JitUnavailable => { print("Ran: LuaJIT tracing unavailable"); },
+        _ => { print("Ran: Lua script failed"); },
+    }
+}

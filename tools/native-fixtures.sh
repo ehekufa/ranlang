@@ -15,9 +15,10 @@ run_native_fixtures() {
     native_fixture bootstrap_text true
     native_fixture countdown $'5\n4\n3\n2\n1\nСтарт!'
     native_fixture control_flow 19
+    native_fixture conditions $'2\n3\nready\n5\nlazy\nmatch'
     native_fixture float_math $'3\n0\n1\n0.7853981633974483\ntrue\ntrue\ntrue'
     native_fixture hello $'Привет, Ran!\n42'
-    native_fixture owned_buffer $'0\n3\n42\n65\n7\n42\n1\n2'
+    native_fixture owned_buffer $'0\n3\n-21\n3\n42\n65\n7\n42\n1\n2'
     native_fixture manual_memory $'43\n7\n3'
     native_fixture singularity_f64 $'-2\ntrue\nfalse\ntrue\nfalse'
 }

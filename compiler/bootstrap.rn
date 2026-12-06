@@ -404,6 +404,8 @@ fn c_string_span(s: i64, e: i64) {
 fn callee(id: i64) {
     if (id > 0) { emit("rn_fn_"); decimal(id); }
     else if (id == -32) { emit("rn_buffer_create"); }
+    else if (id == -33) { emit("rn_buffer_len"); }
+    else if (id == -34) { emit("rn_buffer_fill"); }
     else if (id < 0) { emit("r_"); copy(); }
     next();
 }
@@ -561,6 +563,8 @@ fn builtin() -> i64 {
     if (word("try_write_bytes")) { return -30; }
     if (word("try_replace_bytes")) { return -31; }
     if (word("buffer")) { return -32; }
+    if (word("buffer_len")) { return -33; }
+    if (word("buffer_fill")) { return -34; }
     return 0;
 }
 
@@ -571,7 +575,7 @@ fn argument_count(id: i64) -> i64 {
     if (id == -13 || id == -19) { return 0; }
     if (id == -14) { return 4; }
     if (id == -16) { return 6; }
-    if (id == -17 || id == -18) { return 2; }
+    if (id == -17 || id == -18 || id == -34) { return 2; }
     return 1;
 }
 
@@ -582,6 +586,8 @@ fn argument_type(id: i64, index: i64) -> i64 {
         return 1;
     }
     if (id == -15) { return 1; }
+    if (id == -33) { return 9; }
+    if (id == -34 && index == 0) { return 8; }
     if (id == -16) {
         if (index == 0 || index == 2 || index == 4) { return 4; }
         return 1;
@@ -623,7 +629,7 @@ fn result_type(id: i64) -> i64 {
     match id {
         -1 => { return 5; }
         -32 => { return 10; }
-        -2 => { return 0; }
+        -2 | -34 => { return 0; }
         -6 | -25 | -28 => { return 2; }
         -8 | -9 | -10 | -11 | -12 | -13 | -21 => { return 6; }
         _ => { return 1; }
@@ -706,10 +712,20 @@ fn call(id: i64, depth: i64, offset: i64, at: i64, protected: bool) -> i64 {
                 eval_types[base + index] = expected;
                 emit("("); eval_name(base + index); emit(" = ");
             }
-            let actual = expression(1, depth);
-            let len_of_view = id == -7 && (actual == 7 || actual == 8 || actual == 9);
-            let borrow = expected == 9 && actual == 8;
-            if (!len_of_view && !borrow) { require(expected, actual, arg_at); }
+            if (id == -34 && index == 0) {
+                // Mutation requires the named local owner, not an expression or borrow.
+                let slot = variable(scan.first, scan.pos);
+                if (scan.kind != 256 || slot < 0) { fail_at(8, arg_at); break; }
+                if (variables[slot * 5 + 2] != 8 || variables[slot * 5 + 3] == 0) {
+                    fail_at(8, arg_at); break;
+                }
+                variable_name(slot); next();
+            } else {
+                let actual = expression(1, depth);
+                let len_of_view = id == -7 && (actual == 7 || actual == 8 || actual == 9);
+                let borrow = expected == 9 && actual == 8;
+                if (!len_of_view && !borrow) { require(expected, actual, arg_at); }
+            }
             if (sequenced) { emit("), "); }
             index = index + 1;
             let more = eat(44);
@@ -1534,6 +1550,12 @@ fn eval_binary(ty: i64, op: i64, op_at: i64, op_end: i64, pair: i64) {
 }
 
 fn expression(minimum: i64, depth: i64) -> i64 {
+    return expression_before_block(minimum, depth, false);
+}
+
+// In a condition the next bare '{' starts the body, not a struct literal.
+// Delimited subexpressions use expression() to restore ordinary parsing.
+fn expression_before_block(minimum: i64, depth: i64, block_follows: bool) -> i64 {
     if (depth > 64) { fail(3); return 0; }
     let start = used;
     let offset = scan.first;
@@ -1546,7 +1568,7 @@ fn expression(minimum: i64, depth: i64) -> i64 {
     } else if (scan.kind == 45 || scan.kind == 33) {
         let op = scan.kind;
         next();
-        let operand = expression(6, depth + 1);
+        let operand = expression_before_block(6, depth + 1, block_follows);
         if (op == 45) {
             ty = 1;
             if (operand == 6) { ty = 6; prefix(start, "(-"); }
@@ -1608,10 +1630,11 @@ fn expression(minimum: i64, depth: i64) -> i64 {
                 if (ty == 0) { fail_at(7, offset); }
             } else {
                 used = name_end;
-                if (amber_body != 0 && (scan.kind == 266 || (aggregate != 0 && scan.kind == 123))) { fail_at(15, offset); return 0; }
+                let struct_start = !block_follows && aggregate != 0 && scan.kind == 123;
+                if (amber_body != 0 && (scan.kind == 266 || struct_start)) { fail_at(15, offset); return 0; }
                 if (scan.kind == 266) {
                     next(); ty = enum_value(offset, end, depth + 1);
-                } else if (allow_struct_literal && aggregate != 0 && scan.kind == 123) {
+                } else if (allow_struct_literal && struct_start) {
                     next();
                     struct_literal(aggregate, depth + 1);
                     ty = aggregate;
@@ -1637,6 +1660,11 @@ fn expression(minimum: i64, depth: i64) -> i64 {
             }
         }
     } else { fail(2); }
+    return expression_tail(minimum, depth, block_follows, start, calls_at_start, ty);
+}
+
+fn expression_tail(minimum: i64, depth: i64, block_follows: bool, start: i64, calls_at_start: i64, left: i64) -> i64 {
+    let mut ty = left;
     while (problem == 0) {
         let op = scan.kind;
         let op_at = scan.first;
@@ -1654,7 +1682,7 @@ fn expression(minimum: i64, depth: i64) -> i64 {
             // C already sequences && and || and does not evaluate the RHS eagerly.
             prefix(start, "("); emit(" "); copy(); emit(" ");
             next();
-            let right = expression(power + 1, depth + 1);
+            let right = expression_before_block(power + 1, depth + 1, block_follows);
             require(expected, right, op_at);
             if (ffi_calls != calls_at_start) { fail_at(13, op_at); }
             emit(")");
@@ -1669,7 +1697,7 @@ fn expression(minimum: i64, depth: i64) -> i64 {
             move_tail(start, tail);
             emit("), ("); eval_name(pair + 1); emit(" = ");
             next();
-            let right = expression(power + 1, depth + 1);
+            let right = expression_before_block(power + 1, depth + 1, block_follows);
             require(expected, right, op_at);
             emit("), ");
             eval_binary(ty, op, op_at, op_end, pair);
@@ -1804,13 +1832,23 @@ fn statement_name() {
 }
 
 fn condition() {
-    need(40);
+    let grouped = eat(40);
     let offset = scan.first;
     emit("(_Bool)(");
-    let ty = expression(1, 1);
+    let mut ty = 0;
+    if (grouped) {
+        let start = used;
+        let calls_at_start = ffi_calls;
+        ty = expression(1, 1);
+        need(41);
+        // The leading group may be the whole condition or its first operand.
+        if (precedence(scan.kind) >= 1) {
+            prefix(start, "("); emit(")");
+            ty = expression_tail(1, 1, true, start, calls_at_start, ty);
+        }
+    } else { ty = expression_before_block(1, 1, true); }
     emit(")");
     require(2, ty, offset);
-    need(41);
 }
 
 fn each_index(slot: i64) { emit("rn_each_"); decimal(slot); }

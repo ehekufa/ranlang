@@ -1,0 +1,28 @@
+struct Ready { value: bool }
+
+fn should_not_run() -> bool {
+    print("short-circuit failed");
+    return true;
+}
+
+fn main() {
+    let Ready = true;
+    let mut count = 0;
+    while count < 4 {
+        count = count + 1;
+        if count == 1 {
+            continue;
+        } else if (count == 2) && Ready {
+            print(count);
+        } else if (count == 3) {
+            print(count);
+        } else {
+            break;
+        }
+    }
+    if !Ready { print("wrong negation"); } else { print("ready"); }
+    if (true || false) && false { print("wrong grouping"); }
+    if (count + 1) == 5 { print(count + 1); }
+    if Ready || should_not_run() { print("lazy"); }
+    if match count { 4 => true, _ => false } { print("match"); }
+}

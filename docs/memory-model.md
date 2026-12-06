@@ -11,15 +11,21 @@ fn first(values: buffer) -> i64 {
 
 fn main() {
     let mut values = buffer(4);
-    values[0] = 42;
+    buffer_fill(values, 42);
     print(first(values));
+    print(buffer_len(values));
 } // compiler-generated cleanup frees the buffer here
 ```
 
 `buffer(n)` creates one zero-filled allocation with a fixed length of 0 to
 1,000,000 `i64` elements. Bind it to a local `let`; use `let mut` to change
-its elements. Indexing is bounds-checked, and `array_len` and
-`for value in values` also work.
+its elements. Indexing is bounds-checked, and `for value in values` iterates
+through the elements. `buffer_len(values)` reads the length from an owner or a
+read-only borrow; `array_len(values)` still works for compatibility.
+`buffer_fill(values, n)` overwrites every element with the same `i64` (including
+negative values); it does nothing for an empty buffer. Its first argument must
+be the name of a `let mut` buffer owner, not a read-only parameter or an
+ordinary `[i64]`. It does not allocate or change ownership.
 
 The local binding is the sole owner. The compiler inserts cleanup on normal
 scope exit, `return`, `break`, `continue`, and `raise` or failure propagated

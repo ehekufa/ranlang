@@ -7,7 +7,12 @@ fn sum(values: buffer) -> i64 {
 }
 
 fn read_pair(left: buffer, right: buffer) -> i64 {
-    return left[0] + sum(right) + array_len(right);
+    return left[0] + sum(right) + buffer_len(right);
+}
+
+fn fill_value(values: buffer) -> i64 {
+    print(array_len(values));
+    return values[0] - 7;
 }
 
 fn early(stop: bool) -> i64 {
@@ -20,12 +25,16 @@ fn early(stop: bool) -> i64 {
 
 fn main() {
     {
+        let mut empty = buffer(0);
+        buffer_fill(empty, 42);
+        print(buffer_len(empty));
         let mut values = buffer(3);
+        buffer_fill(values, fill_value(values));
+        print(sum(values));
         values[0] = 20;
         values[1] = 22;
-        let empty = buffer(0);
-        print(array_len(empty));
-        print(array_len(values));
+        values[2] = 0;
+        print(buffer_len(values));
         print(sum(values));
         print(read_pair(values, values));
     }

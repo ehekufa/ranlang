@@ -16,7 +16,7 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir -- "$work/forbidden" "$work/project sources" "$work/build area" "$work/link libs"
 cp -R -- "$root/examples/bootstrap_project/." "$work/project sources/"
 cp -- "$root/examples/"backend_*.rn "$root/examples/ffi_linked.rn" "$root/examples/concurrency.rn" \
-    "$root/examples/"{android_aot,array_arguments,bootstrap_eval_order,bootstrap_match,bootstrap_text,countdown,control_flow,float_math,hello,manual_memory,owned_buffer,singularity_f64}.rn \
+    "$root/examples/"{android_aot,array_arguments,bootstrap_eval_order,bootstrap_match,bootstrap_text,conditions,countdown,control_flow,float_math,hello,manual_memory,owned_buffer,singularity_f64}.rn \
     "$work/"
 cp -- "$root/tests/ffi_test_library.c" "$work/link libs/"
 

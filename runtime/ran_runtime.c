@@ -406,6 +406,10 @@ void rn_buffer_set(rn_owned_buffer *buffer, int64_t index, int64_t value) {
     buffer->values[rn_buffer_index(buffer, index)] = value;
 }
 
+void rn_buffer_fill(rn_owned_buffer *buffer, int64_t value) {
+    for (size_t i = 0; i < buffer->length; ++i) buffer->values[i] = value;
+}
+
 static _Noreturn void rn_byte_error(const char *operation, const char *reason) {
     fprintf(stderr, "%s: %s\n", operation, reason);
     exit(1);

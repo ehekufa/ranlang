@@ -42,7 +42,9 @@ fn main() {
     box.center.x = 7;
     Box::inspect(box);
     Vec2::inspect(pos);
-    print(pos.x);
+    if Vec2::length_squared(Vec2 { x: 1, y: 2 }) == 5 {
+        print(pos.x);
+    }
 }
 RN
 [[ $("$launcher" run main.rn | tr -d '\r') == $'8\n5\n3' ]]

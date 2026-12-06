@@ -65,6 +65,7 @@ void rn_buffer_dispose(rn_owned_buffer *buffer);
 int64_t rn_buffer_len(const rn_owned_buffer *buffer);
 int64_t rn_buffer_get(const rn_owned_buffer *buffer, int64_t index);
 void rn_buffer_set(rn_owned_buffer *buffer, int64_t index, int64_t value);
+void rn_buffer_fill(rn_owned_buffer *buffer, int64_t value);
 /* Byte-buffer intrinsics called by generated C. The release flag is for owned temporaries. */
 int64_t rn_unicode_class(int64_t scalar);
 int64_t rn_text_byte_len(const char *text);

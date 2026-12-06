@@ -1,0 +1,17 @@
+import "rnua.rnc";
+
+fn main() {
+    print(rnua_run_file("") == RnuaResult::InvalidPath);
+    print(rnua_run_file("missing.lua") == RnuaResult::LoadError);
+    print(rnua_run_file("broken.lua") == RnuaResult::LoadError);
+    print(rnua_run_file("error.lua") == RnuaResult::ScriptError);
+    print(rnua_run_file("fresh.lua") == RnuaResult::Done);
+    print(rnua_run_file("fresh.lua") == RnuaResult::Done);
+    print(rnua_run_text("") == RnuaResult::Done);
+    print(rnua_run_text("not valid syntax!") == RnuaResult::LoadError);
+    print(rnua_run_text("error('inline failure')") == RnuaResult::ScriptError);
+    let source = "assert(jit.status())\nassert(not already_ran)\nalready_ran = true";
+    print(rnua_run_text(source) == RnuaResult::Done);
+    print(rnua_run_text(source) == RnuaResult::Done);
+    print(rnua_run_file("fresh.lua") == RnuaResult::Done);
+}
