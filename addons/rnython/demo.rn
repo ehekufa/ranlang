@@ -1,0 +1,11 @@
+import "rnython.rnc";
+
+fn main() {
+    let result = rnython_run_with_i64_pair("python3", "python demo.py", 19, 23);
+    match result {
+        RnythonResult::Exited(code) => { print(code); },
+        RnythonResult::Signaled(signal) => { print("Python was interrupted by a signal:"); print(signal); },
+        RnythonResult::InterpreterNotFound => { print("python3 not found"); },
+        _ => { print("Could not run Python"); },
+    }
+}

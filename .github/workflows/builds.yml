@@ -145,6 +145,16 @@ jobs:
           output="$(./singularity run examples/ffi_linked.rn --c-source tests/ffi_test_library.c | tr -d '\r')"
           test "$output" = 42
 
+      - name: Verify optional Python and LuaJIT libraries
+        if: matrix.os == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 pkg-config libluajit-5.1-dev
+          lua_headers="$(pkg-config --variable=includedir luajit)"
+          lua_library="$(pkg-config --variable=libdir luajit)/libluajit-5.1.so"
+          bash tools/bridge-check.sh "$RUNNER_TEMP/singularity-sdk/bin/singularity" "$lua_headers" "$lua_library"
+
       - name: Archive standalone Singularity SDK
         shell: bash
         run: |

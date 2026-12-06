@@ -1,0 +1,32 @@
+// Optional native bridge: link rnython.c alongside your Ran program.
+unsafe extern "C" {
+    fn rn_rnython_run(python: *const u8, script: *const u8) -> i64;
+    fn rn_rnython_run_i64(python: *const u8, script: *const u8, left: i64, right: i64) -> i64;
+}
+
+enum RnythonResult { Exited(i64), Signaled(i64), InvalidPath, InterpreterNotFound, SpawnFailed, WaitFailed }
+
+fn rnython_result(status: i64) -> RnythonResult {
+    if (status >= 256) { return RnythonResult::Signaled(status - 256); }
+    if (status >= 0) { return RnythonResult::Exited(status); }
+    return match status {
+        -1 => RnythonResult::InvalidPath,
+        -2 => RnythonResult::InterpreterNotFound,
+        -3 => RnythonResult::SpawnFailed,
+        _ => RnythonResult::WaitFailed,
+    };
+}
+
+fn rnython_run_file(script: str) -> RnythonResult {
+    return rnython_run_with("python3", script);
+}
+
+fn rnython_run_with(python: str, script: str) -> RnythonResult {
+    let status = unsafe { rn_rnython_run(python, script) };
+    return rnython_result(status);
+}
+
+fn rnython_run_with_i64_pair(python: str, script: str, left: i64, right: i64) -> RnythonResult {
+    let status = unsafe { rn_rnython_run_i64(python, script, left, right) };
+    return rnython_result(status);
+}

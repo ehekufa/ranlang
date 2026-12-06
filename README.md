@@ -16,6 +16,19 @@ On Windows use Git Bash and MinGW GCC. Bootstrap builds a verified C11 snapshot 
 The [bundled library](docs/stdlib.md) is available without copying files or
 installing packages: `import "std:vec2";` (try `./singularity run examples/sdk_std.rn`).
 
+## Python and Lua libraries
+
+Ran ships the source for two optional libraries in this repository:
+
+- [**rnython**](addons/rnython/) runs Python scripts in a separate process on
+  POSIX, using an installed `python3` or a selected interpreter.
+- [**Rnua**](addons/rnua/) runs Lua source from a file or a string inside
+  your program through LuaJIT 2.1.
+
+[Setup and examples](docs/bridges.md). Neither interpreter is bundled with
+Singularity or required by ordinary Ran programs. GitHub Actions tests both
+libraries on Linux.
+
 ## «It’s Time!» — Amber Memory
 
 For a fixed table, supply the values directly. Ran infers the read-only type,
