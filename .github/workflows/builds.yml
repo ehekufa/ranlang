@@ -149,11 +149,19 @@ jobs:
         if: matrix.os == 'ubuntu-22.04'
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y python3 pkg-config libluajit-5.1-dev
-          lua_headers="$(pkg-config --variable=includedir luajit)"
-          lua_library="$(pkg-config --variable=libdir luajit)/libluajit-5.1.so"
-          bash tools/bridge-check.sh "$RUNNER_TEMP/singularity-sdk/bin/singularity" "$lua_headers" "$lua_library"
+          luajit="$RUNNER_TEMP/ran-luajit"
+          mkdir -p "$luajit"
+          curl -fsSL --retry 3 https://codeload.github.com/LuaJIT/LuaJIT/tar.gz/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180 \
+            | tar -xz --strip-components=1 -C "$luajit"
+          make -C "$luajit" -j2
+          if ! bridge_log="$(bash tools/bridge-check.sh "$RUNNER_TEMP/singularity-sdk/bin/singularity" \
+            "$luajit/src" "$luajit/src/libluajit.a" 2>&1)"; then
+            printf '%s\n' "$bridge_log"
+            detail="$(printf '%s' "$bridge_log" | python3 -c 'import base64,sys; print(base64.b64encode(sys.stdin.buffer.read()[-2000:]).decode())')"
+            echo "::error title=Ran scripting library checks failed (log tail base64)::$detail"
+            exit 1
+          fi
+          printf '%s\n' "$bridge_log"
 
       - name: Archive standalone Singularity SDK
         shell: bash

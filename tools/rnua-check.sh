@@ -16,9 +16,19 @@ printf 'not valid syntax!\n' > broken.lua
 printf 'error({})\n' > error.lua
 printf 'assert(not already_ran); already_ran = true\n' > fresh.lua
 flags=(--c-source "$root/addons/rnua/rnua.c" --c-include "$headers" --link-arg "$library" --check-leaks)
-[[ $("$launcher" run "$root/addons/rnua/demo.rn" "${flags[@]}") == $'LuaJIT: compiled trace, sum = 50005000\nRan: LuaJIT finished' ]]
-[[ $("$launcher" run "$root/addons/rnua/check.rn" "${flags[@]}" 2>diagnostics) == $'true\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue' ]]
-grep -Fq 'rnua: execution: Lua error (non-string value)' diagnostics
-grep -Fq 'rnua: load: Rnua text:1:' diagnostics
-grep -Fq 'rnua: execution: Rnua text:1: inline failure' diagnostics
+if ! "$launcher" run "$root/addons/rnua/demo.rn" "${flags[@]}" > actual \
+    || [[ $(cat actual) != $'LuaJIT: compiled trace, sum = 50005000\nRan: LuaJIT finished' ]]; then
+    printf 'rnua: unexpected demo output:\n' >&2
+    cat actual >&2
+    exit 1
+fi
+if ! "$launcher" run "$root/addons/rnua/check.rn" "${flags[@]}" > actual 2>diagnostics \
+    || [[ $(cat actual) != $'true\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue' ]] \
+    || ! grep -Fq 'rnua: execution: Lua error (non-string value)' diagnostics \
+    || ! grep -Fq 'rnua: load: Rnua text:1:' diagnostics \
+    || ! grep -Fq 'rnua: execution: Rnua text:1: inline failure' diagnostics; then
+    printf 'rnua: unexpected check output or diagnostics:\n' >&2
+    cat actual diagnostics >&2
+    exit 1
+fi
 printf 'rnua: JIT trace, file and text errors, and fresh interpreter state verified\n'
