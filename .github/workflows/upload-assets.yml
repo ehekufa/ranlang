@@ -1,0 +1,20 @@
+name: Upload Assets to Release
+
+on:
+  push:
+    branches: [arena/a70b9628-ranlang]
+  workflow_dispatch:
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      
+      - name: Upload binaries to release 1.0.1
+        run: |
+          gh release upload 1.0.1 release-assets/* --clobber
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
