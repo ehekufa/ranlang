@@ -18,13 +18,14 @@ installing packages: `import "std:vec2";` (try `./singularity run examples/sdk_s
 
 ## Python and Lua libraries
 
-Ran ships the source for two optional libraries in this repository:
+The Singularity SDK includes two opt-in scripting libraries:
 
 - [**rnython**](addons/rnython/) runs Python scripts in a separate process on
   POSIX, using an installed `python3` or a selected interpreter.
 - [**Rnua**](addons/rnua/) runs Lua source from a file or a string inside
   your program through LuaJIT 2.1.
 
+For desktop builds, use `--with-python` or `--with-luajit <include-dir> <library>`.
 [Setup and examples](docs/bridges.md). Neither interpreter is bundled with
 Singularity or required by ordinary Ran programs. GitHub Actions tests both
 libraries on Linux.

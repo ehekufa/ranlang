@@ -17,6 +17,9 @@ Usage:
                     [--c-source file.c] [--c-include directory]
                   [--link-search directory] [--link-lib name] [--link-arg arg]
                     [--target android-arm64|android-x86_64]
+Desktop Linux/macOS add-ons for build and run:
+  --with-python                            link std:rnython (python3 at runtime)
+  --with-luajit <include-dir> <library>      link std:rnua (LuaJIT 2.1)
   singularity --version
 A project directory uses main.rn. Build and run require a system C compiler
 (CC); check never runs a builder. To execute Amber builders or fuses, emit-c
@@ -96,6 +99,8 @@ c_includes=()
 program_args=()
 check_leaks=0
 target=
+with_python=0
+with_luajit=0
 android_api=23
 while (( $# )); do
     if (( options )); then
@@ -126,6 +131,20 @@ while (( $# )); do
                 shift 2; continue ;;
             --android)
                 cli_error 'use build --target android-arm64 (or android-x86_64) for a native Android executable' ;;
+            --with-python)
+                [[ ( $command_name == build || $command_name == run ) && $with_python == 0 ]] \
+                    || cli_error '--with-python is supported once, for build or run'
+                with_python=1; shift; continue ;;
+            --with-luajit)
+                [[ ( $command_name == build || $command_name == run ) && $with_luajit == 0 && $# -ge 3 && -n $2 && -n $3 ]] \
+                    || cli_error '--with-luajit expects one include directory and one library file, for build or run'
+                lua_headers=$(absolute_path "$2")
+                lua_library=$(absolute_path "$3")
+                for header in lua.h lauxlib.h lualib.h luajit.h; do
+                    [[ -f $lua_headers/$header ]] || cli_error "LuaJIT header not found: $lua_headers/$header"
+                done
+                [[ -f $lua_library ]] || cli_error "LuaJIT library file does not exist: $lua_library"
+                with_luajit=1; shift 3; continue ;;
             --c-source|--c-include)
                 [[ ( $command_name == build || $command_name == run ) && -n ${2:-} ]] || cli_error "$1 expects a path for build or run"
                 native_path=$(absolute_path "$2")
@@ -156,6 +175,9 @@ while (( $# )); do
     shift
 done
 [[ -n $source_path ]] || cli_error 'missing entry file or project directory'
+if (( with_python || with_luajit )); then
+    [[ -z $target && $windows == 0 ]] || cli_error 'Python and LuaJIT add-ons are supported only for desktop Linux/macOS builds'
+fi
 source_path=$(absolute_path "$source_path")
 if [[ -d $source_path ]]; then source_path=${source_path%/}/main.rn; fi
 
@@ -185,6 +207,16 @@ compiler_source=$(host_path "$source_path")
 # Metadata in the private invocation directory; the raw compiler's argv
 # protocol stays unchanged and older seeds can ignore it.
 sdk_share=$(cd -- "$sdk_share" && pwd -P) || fail 'installation is missing share/singularity'
+if (( with_python )); then
+    [[ -f $sdk_share/addons/rnython.c ]] || fail 'installation is missing the Python add-on'
+    c_sources+=("$sdk_share/addons/rnython.c")
+fi
+if (( with_luajit )); then
+    [[ -f $sdk_share/addons/rnua.c ]] || fail 'installation is missing the LuaJIT add-on'
+    c_sources+=("$sdk_share/addons/rnua.c")
+    c_includes+=(-I "$lua_headers")
+    link_args+=("$lua_library")
+fi
 printf '%s' "$(host_path "$sdk_share/bootstrap.rn")" > "$work/sdk.path"
 status=0
 reply=$(cd -- "$work" && "$compiler" "$compiler_source" 2> compiler.err) || status=$?

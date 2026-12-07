@@ -45,6 +45,9 @@ cp -- "$root/include/graphics/"{canvas,color}.rnc "$share/std/"
 cp -- "$root/examples/rnc_project/include/vec2.rnc" "$share/std/"
 cp -- "$root/examples/arena_project/include/arena.rh" "$share/std/arena.rnc"
 cp -- "$root/include/"{base64,cli,csv,file,ini,map,path,pcall,text,text_map}.rnc "$share/std/"
+mkdir -- "$share/addons"
+cp -- "$root/addons/rnython/rnython.rnc" "$root/addons/rnua/rnua.rnc" "$share/std/"
+cp -- "$root/addons/rnython/rnython.c" "$root/addons/rnua/rnua.c" "$share/addons/"
 cp -- "$root/compiler/bootstrap.rn" "$root/LICENSE" "$root/RAN_VERSION" \
     "$root/tools/singularity-manifest.py" "$root/tools/singularity_fetch.py" "$share/"
 

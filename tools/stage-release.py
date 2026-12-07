@@ -33,6 +33,9 @@ def check_tar(path, kind):
     required = [f'{sdk}/bin/singularity', seed, f'{sdk}/share/singularity/RAN_VERSION',
                 f'{sdk}/share/singularity/singularity-manifest.py', f'{sdk}/share/singularity/singularity_fetch.py']
     required += [f'{sdk}/share/singularity/std/{module}.rnc' for module in modules]
+    for addon in ('rnua', 'rnython'):
+        required += [f'{sdk}/share/singularity/std/{addon}.rnc',
+                     f'{sdk}/share/singularity/addons/{addon}.c']
     if game:
         base = 'cloudline-release/game'
         binary = f'{base}/cloudline' + ('.exe' if windows else '')
