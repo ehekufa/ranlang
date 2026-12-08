@@ -1,0 +1,37 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      
+      - name: Create release files
+        run: |
+          mkdir -p dist
+          cp release-assets/cloudline-windows.exe dist/
+          cp release-assets/cloudline-android.apk dist/
+          cp release-assets/cloudline-linux dist/
+          ls -lh dist/
+      
+      - name: Upload to Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-binaries
+          path: dist/
+      
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/cloudline-windows.exe
+            dist/cloudline-android.apk
+            dist/cloudline-linux
+          tag_name: 1.0.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
