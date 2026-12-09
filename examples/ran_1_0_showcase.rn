@@ -1,0 +1,121 @@
+// 🎉 Ran 1.0 Feature Showcase
+// Демонстрация всех новых возможностей языка
+
+print("=== 🎉 Ran 1.0 Feature Showcase ===\n");
+
+// ═══════════════════════════════════════
+// 1. Multi-line Strings ✅ (реализовано)
+// ═══════════════════════════════════════
+
+print("📝 Multi-line Strings:");
+
+let poem = """
+Розы красные,
+Фиалки синие,
+Ran лучший язык,
+Для тебя и для меня!
+""";
+
+print(poem);
+
+// ═══════════════════════════════════════
+// 2. Pattern Matching (планируется)
+// ═══════════════════════════════════════
+
+print("\n🎯 Pattern Matching:");
+
+enum Shape {
+    Circle(f64),
+    Rectangle(f64, f64)
+}
+
+fn area(shape: Shape) -> f64 {
+    match shape {
+        Circle(r) => 3.14159 * r * r,
+        Rectangle(w, h) => w * h
+    }
+}
+
+let circle = Circle(5.0);
+print("Площадь круга: " ++ to_string(area(circle)));
+
+// ═══════════════════════════════════════
+// 3. Optional Chaining (планируется)
+// ═══════════════════════════════════════
+
+print("\n🔗 Optional Chaining:");
+
+struct User {
+    name: str,
+    email: str?
+}
+
+let user = User { name: "Alice", email: null };
+let email = user?.email ?? "нет email";
+print("Email: " ++ email);
+
+// ═══════════════════════════════════════
+// 4. Destructuring (планируется)
+// ═══════════════════════════════════════
+
+print("\n📦 Destructuring:");
+
+let point = (10, 20);
+let (x, y) = point;
+print("Point: (" ++ to_string(x) ++ ", " ++ to_string(y) ++ ")");
+
+let numbers = [1, 2, 3, 4, 5];
+let [first, second, ...rest] = numbers;
+print("First: " ++ to_string(first));
+print("Rest: " ++ to_string(rest));
+
+// ═══════════════════════════════════════
+// 5. String Interpolation (планируется)
+// ═══════════════════════════════════════
+
+print("\n🔤 String Interpolation:");
+
+let name = "Мир";
+let version = 1.0;
+print("Привет, {name}! Версия {version}");
+
+// ═══════════════════════════════════════
+// 6. Generics (планируется)
+// ═══════════════════════════════════════
+
+print("\n🎨 Generics:");
+
+fn max<T: Comparable>(a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+print("Max(10, 20) = " ++ to_string(max(10, 20)));
+print("Max(3.14, 2.71) = " ++ to_string(max(3.14, 2.71)));
+
+// ═══════════════════════════════════════
+// 7. Async/Await (планируется)
+// ═══════════════════════════════════════
+
+print("\n⚡ Async/Await:");
+
+async fn fetch_data(url: str) -> str {
+    // Симуляция загрузки
+    await sleep(1000);
+    return "Данные с " ++ url;
+}
+
+async fn main() {
+    let data = await fetch_data("https://api.example.com");
+    print(data);
+}
+
+// ═══════════════════════════════════════
+// 8. String Concatenation (планируется)
+// ═══════════════════════════════════════
+
+print("\n🔗 String Concatenation:");
+
+let greeting = "Привет" ++ ", " ++ "Мир" ++ "!";
+print(greeting);
+
+print("\n=== 🚀 Ran 1.0 - Будущее уже здесь! ===");
