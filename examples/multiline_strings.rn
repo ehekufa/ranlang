@@ -1,0 +1,17 @@
+// Test multi-line strings
+let poem = """
+Розы красные,
+Фиалки синие,
+Ran лучший язык,
+Для меня и для тебя!
+""";
+
+print(poem);
+
+let code = """
+fn main() {
+    print("Hello!");
+}
+""";
+
+print(code);
