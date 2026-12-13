@@ -534,13 +534,46 @@ jobs:
           printf '#!/bin/sh\nexec gcc -m32 "$@"\n' > "$wrapper"
           chmod +x "$wrapper"
           export CC="$wrapper"
-          ./singularity bootstrap "$RUNNER_TEMP/singularity-sdk"
-          "$RUNNER_TEMP/singularity-sdk/bin/singularity" check examples/hello.rn
-          output=$(CC="$wrapper" "$RUNNER_TEMP/singularity-sdk/bin/singularity" run examples/hello.rn)
-          grep -Fx 42 <<< "$output"
-          file "$RUNNER_TEMP/singularity-sdk/bin/singularity" | grep -F 'ELF 32-bit'
+          run_logged() {
+            local label=$1 log="$RUNNER_TEMP/i686-$1.log" status detail
+            shift
+            if "$@" > "$log" 2>&1; then
+              cat "$log"
+              return 0
+            fi
+            status=$?
+            cat "$log" >&2
+            detail=$(python3 - "$log" <<'PYCODE'
+          import base64
+          import sys
+          from pathlib import Path
+          data = Path(sys.argv[1]).read_bytes()[-12000:]
+          print(base64.b64encode(data).decode('ascii'))
+          PYCODE
+          )
+            echo "::error title=$label log tail (base64)::$detail"
+            {
+              printf '### %s failed\n\n```text\n' "$label"
+              tail -n 80 "$log"
+              printf '\n```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+            return "$status"
+          }
+          run_logged bootstrap ./singularity bootstrap "$RUNNER_TEMP/singularity-sdk"
+          sdk="$RUNNER_TEMP/singularity-sdk/bin/singularity"
+          run_logged check "$sdk" check examples/hello.rn
+          output=$(run_logged run env CC="$wrapper" "$sdk" run examples/hello.rn)
+          if ! grep -Fxq 42 <<< "$output"; then
+            echo "::error title=32-bit program output::$output"
+            exit 1
+          fi
+          elf=$(run_logged inspect file "$RUNNER_TEMP/singularity-sdk/bin/singularity")
+          if ! grep -Fq 'ELF 32-bit' <<< "$elf"; then
+            echo "::error title=SDK is not 32-bit::$elf"
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/i686-artifact"
-          tar -czf "$RUNNER_TEMP/i686-artifact/singularity-sdk-linux-i686.tar.gz" -C "$RUNNER_TEMP" singularity-sdk
+          run_logged archive tar -czf "$RUNNER_TEMP/i686-artifact/singularity-sdk-linux-i686.tar.gz" -C "$RUNNER_TEMP" singularity-sdk
       - uses: actions/upload-artifact@v6
         with:
           name: singularity-standalone-linux-i686
