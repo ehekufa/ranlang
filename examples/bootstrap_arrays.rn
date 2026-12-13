@@ -1,0 +1,64 @@
+enum Message { Empty, Data([i64]), }
+struct Buffer { items: [i64], }
+struct Mailbox { buffer: Buffer, message: Message, }
+
+let mut left = alloc_array(1);
+let mut right = alloc_array(1);
+let mut mailbox = Mailbox { buffer: Buffer { items: left }, message: Message::Data(left) };
+
+fn value_of(items: [i64]) -> i64 { return items[0]; }
+
+fn take_value() -> i64 {
+    match mailbox.message {
+        Message::Empty => { return 0; }
+        Message::Data(items) => {
+            defer print(items[0]);
+            mailbox.message = Message::Empty;
+            return items[0] + 1;
+        }
+    }
+}
+
+fn main() {
+    defer free(left);
+    defer free(right);
+    left[0] = 10;
+    right[0] = 20;
+    {
+        let original = mailbox;
+        let alias = original.buffer.items;
+        mailbox.buffer.items = right;
+        mailbox.buffer.items[0] = 21;
+        print(alias[0]);
+        print(original.buffer.items[0]);
+        print(mailbox.buffer.items[0]);
+        mailbox.buffer = mailbox.buffer;
+        let n = match original.message {
+            Message::Data(items) => items[0],
+            Message::Empty => -1,
+        };
+        print(n);
+        mailbox = original;
+    }
+    print(take_value());
+    let mut count = 0;
+    for (let mut i = 0; i < 3; i = i + 1) {
+        match Message::Data(right) {
+            Message::Empty => { break; }
+            Message::Data(items) => {
+                defer { count = count + value_of(items); }
+                if (i == 0) { continue; }
+                break;
+            }
+        }
+    }
+    print(count);
+    let ephemeral = alloc_array(1);
+    let saved = Message::Data(ephemeral);
+    free(ephemeral);
+    let copied = saved;
+    match copied {
+        Message::Data(_) => print(7);
+        Message::Empty => print(-1);
+    }
+}

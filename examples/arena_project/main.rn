@@ -1,0 +1,39 @@
+import "include/arena.rh";
+
+enum Outcome { Ok(i64), Failed(str) }
+
+fn result(ok: bool) -> Outcome {
+    defer print("cleanup");
+    return match ok { true => Outcome::Ok(42), false => Outcome::Failed("missing") };
+}
+
+fn value(result: Outcome) -> i64 {
+    return match result { Outcome::Ok(n) => n, Outcome::Failed(_) => -1 };
+}
+
+fn main() {
+    print(value(result(true)));
+    print(value(result(false)));
+    let storage = alloc_array(5);
+    defer free(storage);
+    match arena_alloc(storage, 1) { ArenaResult::Invalid => { print("not initialized"); }, _ => { print("unexpected"); } }
+    print(arena_init(storage));
+    match arena_alloc(storage, 2) {
+        ArenaResult::Allocated(start, size, epoch) => {
+            print(arena_write(storage, start, size, epoch, 1, 79));
+            print(match arena_read(storage, start, size, epoch, 1) { ArenaValue::Value(n) => n, ArenaValue::Invalid => -1 });
+            print(arena_write(storage, start, size, epoch, 2, 10));
+            match arena_alloc(storage, 2) { ArenaResult::NoSpace => { print("full"); }, _ => { print("unexpected"); } }
+            print(arena_reset(storage));
+            match arena_alloc(storage, 3) {
+                ArenaResult::Allocated(next, length, fresh) => {
+                    print(next == start);
+                    print(arena_write(storage, start, size, epoch, 1, 99));
+                    print(match arena_read(storage, next, length, fresh, 1) { ArenaValue::Value(n) => n, ArenaValue::Invalid => -1 });
+                },
+                _ => { print("unexpected"); },
+            }
+        },
+        _ => { print("unexpected"); },
+    }
+}

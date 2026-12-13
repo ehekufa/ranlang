@@ -1,79 +1,55 @@
-# Ran implementation roadmap
+# Ran roadmap
 
-This is an implementation plan, not a claim that the features below already exist. The goal is a practical general-purpose language with a C/Rust-like syntax, a Java Android host, and a portable game API. Features will be added in vertical slices: syntax, type checking, runtime, CLI/Android integration, examples, and tests must land together.
+## Direction: a general-purpose native language
 
-## Product principles
+Ran should serve systems tools, libraries, games and applications with the
+same core language. Cloudline is an integration test, not the intended limit
+of the language. Use C libraries through an explicit ABI rather than cloning
+all of C or C++. Keep `.rnc` extensions optional; an ordinary `.rn` program
+should not need classes, a VM, or a package manager to build.
 
-- Do not grow the project by adding placeholder LOC. A feature counts as implemented only when it is documented, checked, runnable, and covered by tests.
-- Put game rules and application behavior in `.rn` source. Java is a platform host and renderer/input adapter, not a place to hide individual games.
-- Keep one language frontend and one documented core runtime for CLI and Android. Platform APIs are adapters behind a stable C ABI.
-- Keep the language approachable: familiar braces, explicit types when useful, type inference for locals, actionable diagnostics, and a small standard library.
-- Make unsafe/native interop explicit. Do not claim Rust's memory guarantees until ownership and lifetime checks actually enforce them.
+Borrow ideas, not syntax or legacy behavior: the small ABI boundary and
+predictable representation of C, explicit allocation and resource cleanup
+from Zig and Odin, and organization of code through types and names from
+C++ without requiring its object model or runtime.
 
-## Ordered milestones
+## Current foundation
 
-### 0. Reliable compiler foundation
+- Singularity is written in Ran, emits C11, and builds byte-identical
+  generations of itself. A Bash launcher and a C toolchain are required;
+  Cargo, Rust, C++ and a VM are not.
+- Cloudline is native on Linux, Windows, and Android. Game logic is in Ran;
+  Raylib and platform presentation stay in C. Native application logic can
+  already call a small, explicitly declared subset of the C ABI.
+- Amber provides immutable build-time `i64` tables. `.rnc` adds small opt-in
+  value-class libraries. Neither is a prerequisite for systems programming.
+- Native support is not full C compatibility: typed raw pointers, an explicit
+  C record layout, and calling Ran from C are not yet supported as a public
+  ABI. Existing ordinary arrays still use the current reference-counted
+  descriptor; their ownership semantics are not silently changed.
 
-- Split the current single-file Rust frontend into lexer, parser/AST, type checker, IR, interpreter, diagnostics, and CLI modules.
-- Add source spans and line/column diagnostics; establish golden tests for valid and invalid programs.
-- Keep current examples and `game("title", "path.rn")` project discovery working during the transition.
-- Run `cargo fmt`, `cargo test`, CLI smoke tests, and Android build in CI for every compiler/runtime change.
+## Order of work
 
-**Exit criteria:** refactoring does not change existing behavior; tests run on all CI targets; errors point to source locations.
+| Milestone | Proof that it works |
+| --- | --- |
+| **Ship the tested baseline.** Freeze behavior of the release candidate. Only fix issues that stop a supported build or download from working. | Download, unpack, and run the actual game and SDK packages. Re-run the [release checks](release.md) on the exact commit to be published. |
+| **1. Make the C boundary useful.** Add fixed-width ABI integers (start with `i32`), `void` returns, host-sized lengths, and explicit opaque handles in `unsafe` calls. Implement linked C calls before extending dynamic loading. | A small Ran program opens a database through SQLite's C API, runs a statement, handles a failure, and closes the handle with `defer`. A C harness verifies the types and calling convention; no application-specific C wrapper. Test on each claimed ABI before advertising it. |
+| **2. Make data and memory predictable.** Specify which values contain data and which borrow a buffer. Add fixed arrays and borrowed slices with explicit lifetime rules, then allocator-backed buffers and arenas. Do not add tracing GC or implicit reference counting to those types. | A native file/packet utility uses a caller-provided buffer, handles malformed input, and performs no per-packet allocation. Negative tests cover out-of-bounds access and invalidating a borrow. Changes to old `[i64]` behavior require a separate migration plan. |
+| **3. Build dependable native libraries and tools.** Define a C export and record layout, byte/text I/O, and a small declarative recipe for linking several targets. | A C executable links a Ran library and calls it through a documented header. A command-line program builds in a clean directory and passes end-to-end tests for files, exit codes and diagnostics. |
+| **4. Grow real use cases.** Add networking, threads, and platform bindings as reusable libraries, with exceptions or dynamic object systems out of the core unless a concrete use case justifies them. | Keep three independent projects healthy: a command-line tool, a C-linked library, and Cloudline. Publish measured build times and package sizes for named targets rather than universal claims. |
 
-### 1. Useful imperative language core
+Start milestone 1 with one coherent feature: linked `i32` parameters and
+results plus `void` results, with a C ABI test harness. Opaque handles and
+SQLite are the acceptance test for the complete milestone, not claims about
+what the compiler already supports.
 
-Implement together in the frontend, interpreter, and portable compiler backend:
+[Current subset and tests](bootstrap.md) · [C ABI design](ffi-design.md) ·
+[Zig and Odin influences](zig-odin-direction.md) · [Release checks](release.md)
 
-- `bool`, fixed-width signed/unsigned integers, floating-point numbers, and `char`/`String` types.
-- `let` and `let mut`, assignment, lexical scopes, shadowing rules, and type inference.
-- Unary operators, comparisons, boolean operators, and checked arithmetic behavior.
-- `if`/`else`, `while`, `for`, `break`, and `continue`.
-- Named functions, parameters, return types, return values, and recursion limits.
-- Arrays/slices and basic `struct`/`enum` values once ownership and mutation rules are specified.
+## Graphics and native libraries
 
-**Exit criteria:** examples include algorithms that cannot be expressed as straight-line `print` statements; CLI and Android produce the same results.
-
-### 2. Everyday application runtime
-
-- Standard library modules for strings, collections, math, time, random numbers, files, and command-line arguments.
-- A consistent `Result`/error model and `Option`-style values; no silent failures.
-- Testing runner, formatter/linter, package/project manifest, dependency lockfile, and editor-friendly diagnostics.
-- Extend the explicit FFI boundary for C libraries with safe wrappers where possible. The narrow scalar FFI is implemented; the Box2D/Box3D `ran_physics` facade demonstrates a checked native wrapper. Broader ABI types, callbacks, and comprehensive platform acceptance tests remain future work; see [`ffi-design.md`](ffi-design.md).
-
-**Exit criteria:** a small command-line application can be authored, tested, built, and distributed without editing Java or compiler internals.
-
-### 3. Portable game runtime
-
-Define a general game lifecycle, not a Snake-specific host implementation:
-
-- Ran entry points for initialization, update/tick, rendering, and shutdown.
-- Input events for keyboard, touch, and game controllers; deterministic time-step and pause/resume behavior.
-- A renderer-neutral 2D API: canvas, colors, rectangles, sprites/textures, text, transforms, and asset loading.
-- A test/headless renderer so game logic is testable without a device.
-- Resource lifetime rules, frame budgets, error reporting, and a stable versioned C ABI.
-
-**Exit criteria:** the exact same `.rn` game logic runs on CLI/headless tests and Android; Java only maps Android lifecycle/input/rendering to the generic runtime.
-
-### 4. Games and Android product
-
-- Rewrite the Snake example as real Ran logic using the standard collections, input, update, and drawing APIs. It must accept turns, move, eat, grow, detect collisions, score, pause, restart, and handle game-over.
-- Add at least two distinct Ran games that exercise different APIs; do not duplicate one engine behind different labels.
-- Keep the Android project menu derived from the root `main.rn`; show loading/runtime errors and support touch UI where relevant.
-- Add assets, project packaging, and a simple authoring workflow for adding a `.rn` game to the menu.
-
-**Exit criteria:** a user can build and play all sample games on Android; game behavior is implemented in `.rn`; automated tests cover game rules and the project menu.
-
-## Current state
-
-- Rust code is split into CLI (`src/main.rs`), lexer with `Span { line, col }` tracking (`src/lexer.rs`), frontend/parser/diagnostics and IR (`src/frontend.rs`), and interpreter with opt-in `alloc_array` leak checking (`src/runtime.rs`). Parser and lexer errors now report `строка L, столбец C` together with source snippets and `^` carets; native C11 binaries also enforce manual allocation leak detection when `RAN_CHECK_LEAKS=1` is set (matching `rn run --check-leaks`).
-- CLI ergonomics now include `rn new <name> [--template game|3d|cli]` project scaffolding (generating `ran.toml`, `include/*.rh`, `main.rn`, and `README.md`) and `rn build <path> --android [-o app.apk]` driving Gradle's `prepareRanProjectAssets` with `-PranEntry` / `-PranProjectDir`.
-- The compiler and C11 backend support `fn main`, direct and mutual recursion, `let`/`let mut`, `i64`/`f64`, booleans/logical operators, strings, `print`, `return`, `if`/`else if`/`else`, `while`, `for`/`break`/`continue`, nested `struct`s, unit and payload `enum`/`match` (statements and expressions), LIFO block-scoped `defer`, standard modules (`json`, `fs`, `math`, `time`), project menu declarations, and limited `spawn`. Backend parity is verified in CI via `examples/backend_conformance.rn` and `examples/backend_language_features.rn`.
-- Both Android and the desktop Raylib host (`desktop/raylib_host.c`) render 2D `pixel_rect(...)` canvases alongside 3D `scene3d`/`box3d`/`camera3d` views, with audio playback (`play_sound`/`play_music`/`stop_music`), virtual joysticks, keyboard controls (WASD/Arrows/Space/Enter/R), and `.rh` project import resolution via `ran_load_project_source` in `include/ran.h`.
-- `examples/reef_runner.rn` (also registered in `test/main.rn` as `test/reef_runner.rn`) demonstrates a complete playable 2D Ran game with `enum`/`match` state transitions (Menu / Playing / GameOver), animated pixel-art diver and jellyfish sprites, `include/aabb.rh` collision detection, dash physics, and audio.
-- `editors/vscode/` ships the VS Code / Cursor / VSCodium language extension (`ehekufa.ran-lang`) with TextMate highlighting for `.rn`/`.rh`, 26 snippets, and the `Ran Deep Sea` color theme.
-- `include/ran.h` documents the reverse embedding ABI (`ran_run_source`, `ran_run_source_with_event`, `ran_load_project_source`, `ran_list_games`, `ran_free_string`). A narrow C ABI FFI (`i64`, `*const u8`, up to six args) is available to the interpreter and native/C builds; Android packages the Box2D/Box3D `ran_physics` shared bridge. Broader ABI types, callbacks, and full ownership/lifetime verification remain future work; see [`ffi-design.md`](ffi-design.md).
-
-## Scope of the “10k-line game” goal
-
-A large game should be possible because the language, libraries, assets, and tooling compose well—not because the language requires thousands of lines for basic features. The first real sample should be deliberately small and testable. The architecture must not impose a small source-size limit as a proxy for language capability; limits should be documented resource-safety limits and configurable where appropriate.
+Prefer reusable libraries in Ran over moving platform-specific driver code
+into the language. [Graphics experiments](graphics.md) start with a Ran
+software canvas and optional Vulkan and Metal adapters. Cloudline remains
+on Raylib until a replacement can run the same gameplay and presentation
+tests. FFI remains the boundary for system APIs and existing libraries.

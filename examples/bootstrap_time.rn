@@ -1,0 +1,8 @@
+import "time";
+
+fn main() {
+    let start = now_ms();
+    print(start >= 0);
+    print(elapsed_ms(start) >= 0);
+    print(delta_seconds(start) >= 0.0);
+}

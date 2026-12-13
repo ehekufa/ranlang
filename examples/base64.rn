@@ -1,0 +1,18 @@
+import "std:base64";
+import "std:file";
+
+fn main() {
+    let input = [65, 0, 66, 255];
+    let output = alloc_array(8);
+    defer free(output);
+    let source = TextSpan { start: 0, end: array_len(input) };
+    match base64_encode_into(input, source, output) {
+        Base64Result::Written(size) => {
+            match write_file_from("sample.b64", output, size) {
+                FileWrite::Written => { print("Wrote sample.b64"); },
+                _ => { print("Could not save sample.b64"); },
+            }
+        },
+        _ => { print("Could not encode the input"); },
+    }
+}

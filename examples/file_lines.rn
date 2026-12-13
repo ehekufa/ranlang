@@ -1,0 +1,27 @@
+import "std:file";
+
+fn show_line_lengths(handle: i64) {
+    let buffer = alloc_array(256);
+    defer free(buffer);
+    while (true) {
+        match read_line_into(handle, buffer) {
+            LineRead::Line(size) => { print(size); },
+            LineRead::TooLong => { print("Skipped line longer than 256 bytes"); },
+            LineRead::End => { return; },
+            _ => { print("Could not read the next line"); return; },
+        }
+    }
+}
+
+fn main() {
+    match open_line_file("notes.txt") {
+        LineOpen::Opened(handle) => {
+            defer {
+                if (!close_line_file(handle)) { print("Could not close notes.txt"); }
+            }
+            show_line_lengths(handle);
+        },
+        LineOpen::NotFound => { print("No notes.txt yet"); },
+        _ => { print("Could not open notes.txt"); },
+    }
+}

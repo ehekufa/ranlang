@@ -1,0 +1,63 @@
+// Trace both normal scope exit and every structured jump through defer.
+fn main() {
+    defer print("root");
+    {
+        let mut changed = 1;
+        defer print(changed);
+        defer { defer print("nested"); print("second"); };
+        changed = 4;
+    }
+    print(early());
+    quit();
+    let mut sum = 0;
+    for (let mut i = 0; i < 3; i = i + 1) {
+        defer { sum = sum + 10; }
+        if (i == 0) { defer { sum = sum + 1; } continue; }
+        if (i == 1) { defer { sum = sum + 2; } break; }
+    }
+    print(sum);
+    let mut count = 0;
+    while (count < 2) {
+        defer { count = count + 1; }
+        continue;
+    }
+    print(count);
+    {
+        defer {
+            let mut index = 0;
+            while (index < 3) {
+                defer print(index);
+                index = index + 1;
+                if (index == 1) { continue; }
+                break;
+            }
+        }
+    }
+    print(recurse(2));
+    match true {
+        true => defer print("arm");
+        false => print("unexpected");
+    }
+}
+
+fn early() -> i64 {
+    let owned = alloc_array(1);
+    defer free(owned);
+    let mut result = 7;
+    defer { result = 99; print(result); }
+    {
+        defer print("inner");
+        return result;
+    }
+}
+
+fn quit() {
+    defer print("bare");
+    return;
+}
+
+fn recurse(n: i64) -> i64 {
+    defer print(n);
+    if (n == 0) { return 0; }
+    return n + recurse(n - 1);
+}

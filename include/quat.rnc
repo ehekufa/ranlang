@@ -1,0 +1,86 @@
+import "std:mat4";
+import "math";
+
+// (x, y, z) is the vector part; w is the scalar part.
+class Quat { x: f64, y: f64, z: f64, w: f64 }
+
+fn Quat::new(x: f64, y: f64, z: f64, w: f64) -> Quat {
+    return Quat { x: x, y: y, z: z, w: w };
+}
+
+fn Quat::identity() -> Quat { return Quat::new(0.0, 0.0, 0.0, 1.0); }
+
+fn Quat::dot(self: Quat, other: Quat) -> f64 {
+    return self.x * other.x + self.y * other.y + self.z * other.z + self.w * other.w;
+}
+
+fn Quat::normalize(self: Quat) -> Quat {
+    let mut largest = Vec3::max_abs(Vec3::new(self.x, self.y, self.z));
+    let w = abs_f64(self.w);
+    if w > largest { largest = w; }
+    if largest == 0.0 || largest - largest != 0.0 { return Quat::identity(); }
+    let scaled = Quat::new(self.x / largest, self.y / largest, self.z / largest, self.w / largest);
+    let squared = Quat::dot(scaled, scaled);
+    if !(squared >= 1.0 && squared <= 4.0) { return Quat::identity(); }
+    let length = sqrt(squared);
+    return Quat::new(scaled.x / length, scaled.y / length, scaled.z / length, scaled.w / length);
+}
+
+fn Quat::from_axis_angle(axis: Vec3, radians: f64) -> Quat {
+    let unit = Vec3::normalize(axis);
+    if Vec3::length_squared(unit) == 0.0 || radians - radians != 0.0 { return Quat::identity(); }
+    let half = radians * 0.5;
+    let v = Vec3::scale(unit, sin(half));
+    return Quat::new(v.x, v.y, v.z, cos(half));
+}
+
+fn Quat::conjugate(self: Quat) -> Quat {
+    return Quat::new(0.0 - self.x, 0.0 - self.y, 0.0 - self.z, self.w);
+}
+
+// Hamilton product. For rotations, apply other first and then self.
+fn Quat::mul(self: Quat, other: Quat) -> Quat {
+    return Quat::new(
+        self.w * other.x + self.x * other.w + self.y * other.z - self.z * other.y,
+        self.w * other.y - self.x * other.z + self.y * other.w + self.z * other.x,
+        self.w * other.z + self.x * other.y - self.y * other.x + self.z * other.w,
+        self.w * other.w - self.x * other.x - self.y * other.y - self.z * other.z);
+}
+
+// Normalized linear interpolation along the shorter arc. Not constant speed.
+fn Quat::nlerp(self: Quat, other: Quat, t: f64) -> Quat {
+    let a = Quat::normalize(self);
+    if !(t > 0.0) { return a; }
+    let mut b = Quat::normalize(other);
+    if Quat::dot(a, b) < 0.0 { b = Quat::new(-b.x, -b.y, -b.z, -b.w); }
+    if t >= 1.0 { return b; }
+    let start = 1.0 - t;
+    return Quat::normalize(Quat::new(start * a.x + t * b.x, start * a.y + t * b.y,
+                                    start * a.z + t * b.z, start * a.w + t * b.w));
+}
+
+fn Quat::rotate(self: Quat, value: Vec3) -> Vec3 {
+    let q = Quat::normalize(self);
+    let axis = Vec3::new(q.x, q.y, q.z);
+    let t = Vec3::scale(Vec3::cross(axis, value), 2.0);
+    return Vec3::add(value, Vec3::add(Vec3::scale(t, q.w), Vec3::cross(axis, t)));
+}
+
+fn Quat::to_mat4(self: Quat) -> Mat4 {
+    let q = Quat::normalize(self);
+    let xx = 2.0 * q.x * q.x;
+    let yy = 2.0 * q.y * q.y;
+    let zz = 2.0 * q.z * q.z;
+    let xy = 2.0 * q.x * q.y;
+    let xz = 2.0 * q.x * q.z;
+    let yz = 2.0 * q.y * q.z;
+    let wx = 2.0 * q.w * q.x;
+    let wy = 2.0 * q.w * q.y;
+    let wz = 2.0 * q.w * q.z;
+    return Mat4 {
+        m00: 1.0 - yy - zz, m01: xy - wz,       m02: xz + wy,       m03: 0.0,
+        m10: xy + wz,       m11: 1.0 - xx - zz, m12: yz - wx,       m13: 0.0,
+        m20: xz - wy,       m21: yz + wx,       m22: 1.0 - xx - yy, m23: 0.0,
+        m30: 0.0,           m31: 0.0,           m32: 0.0,           m33: 1.0
+    };
+}

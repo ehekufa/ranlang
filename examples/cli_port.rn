@@ -1,0 +1,51 @@
+import "std:cli";
+
+fn show_port(buffer: [i64], start: i64, end: i64) {
+    let parsed = text_parse_i64(buffer, TextSpan { start: start, end: end });
+    match parsed {
+        TextInteger::Parsed(port) => {
+            if (port >= 1 && port <= 65535) { print(port); }
+            else { print("Port must be in 1..65535"); }
+        },
+        _ => { print("Expected a decimal port number"); },
+    }
+}
+
+fn main() {
+    let argument = alloc_array(1024);
+    defer free(argument);
+    let option_name = alloc_array(4);
+    defer free(option_name);
+    let name_size = match text_append(option_name, 0, "port") {
+        TextAppend::Appended(size) => size,
+        _ => 0,
+    };
+    let port_name = TextSpan { start: 0, end: name_size };
+    let mut index = 0;
+    let mut options = true;
+    while (true) {
+        match cli_read(index, argument, options) {
+            CliArg::End => { return; },
+            CliArg::TooLarge => { print("Argument exceeds 1024 bytes"); return; },
+            CliArg::Invalid => { print("Invalid option"); return; },
+            CliArg::EndOptions => { options = false; },
+            CliArg::Word(size) => { print("Positional argument, bytes:"); print(size); },
+            CliArg::Option(name_end, value_start, size) => {
+                let name = TextSpan { start: 2, end: name_end };
+                if (!text_equal(argument, name, option_name, port_name)) {
+                    print("Unknown option"); return;
+                }
+                if (value_start >= 0) { show_port(argument, value_start, size); }
+                else {
+                    index = index + 1;
+                    match cli_read(index, argument, true) {
+                        CliArg::Word(length) => { show_port(argument, 0, length); },
+                        CliArg::TooLarge => { print("Port argument exceeds 1024 bytes"); return; },
+                        _ => { print("--port requires a value"); return; },
+                    }
+                }
+            },
+        }
+        index = index + 1;
+    }
+}

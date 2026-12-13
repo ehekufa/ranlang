@@ -1,0 +1,44 @@
+// Pattern Matching примеры для Ran
+
+// Пример 1: Простой match с числами
+fn classify_number(n: i64) -> str {
+    match n {
+        0 => "ноль",
+        1 => "один",
+        2 => "два",
+        _ => "другое число"
+    }
+}
+
+print(classify_number(0));  // ноль
+print(classify_number(1));  // один
+print(classify_number(5));  // другое число
+
+// Пример 2: Match с ranges
+fn describe_age(age: i64) -> str {
+    match age {
+        0..2 => "младенец",
+        3..12 => "ребёнок",
+        13..17 => "подросток",
+        18..64 => "взрослый",
+        _ => "пожилой"
+    }
+}
+
+print(describe_age(1));   // младенец
+print(describe_age(10));  // ребёнок
+print(describe_age(25));  // взрослый
+
+// Пример 3: Match с guards
+fn check_number(n: i64) -> str {
+    match n {
+        x if x < 0 => "отрицательное",
+        0 => "ноль",
+        x if x > 0 && x < 100 => "маленькое положительное",
+        _ => "большое положительное"
+    }
+}
+
+print(check_number(-5));  // отрицательное
+print(check_number(50));  // маленькое положительное
+print(check_number(150)); // большое положительное

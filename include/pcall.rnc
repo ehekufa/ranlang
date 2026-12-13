@@ -1,0 +1,3 @@
+// Compiler-backed result for protected calls. No mutable error state.
+enum PcallResult { Ok(i64), Err(str), }
+enum PcallUnitResult { Ok, Err(str), }

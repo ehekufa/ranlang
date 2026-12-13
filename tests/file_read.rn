@@ -1,0 +1,21 @@
+import "std:file";
+
+fn main() {
+    let mut buffer = alloc_array(3);
+    defer free(buffer);
+    buffer[0] = 99;
+    buffer[1] = 98;
+    buffer[2] = 97;
+    let missing = match read_file_into("missing.bin", buffer) { FileRead::NotFound => true, _ => false };
+    let oversized = match read_file_into("large.bin", buffer) { FileRead::TooLarge => true, _ => false };
+    let bad_path = match read_file_into("", buffer) { FileRead::InvalidPath => true, _ => false };
+    let io_error = match read_file_into("folder", buffer) { FileRead::IoError => true, _ => false };
+    let empty = match read_file_into("empty.bin", buffer) { FileRead::Read(n) => n == 0, _ => false };
+    print(missing && oversized && bad_path && io_error && empty && buffer[0] == 99 && buffer[1] == 98 && buffer[2] == 97);
+    let binary = match read_file_into("проверка.bin", buffer) { FileRead::Read(n) => n == 3, _ => false };
+    print(binary && buffer[0] == 65 && buffer[1] == 0 && buffer[2] == 66);
+    let short = match read_file_into("short.bin", buffer) { FileRead::Read(n) => n == 1, _ => false };
+    print(short && buffer[0] == 90 && buffer[1] == 0 && buffer[2] == 66);
+    let zero = [];
+    print(match read_file_into("empty.bin", zero) { FileRead::Read(n) => n == 0, _ => false });
+}

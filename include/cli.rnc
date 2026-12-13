@@ -1,0 +1,21 @@
+import "process";
+import "text.rnc";
+
+// Each successful result describes the bytes copied into the caller's buffer.
+// Option names start at byte 2. A value_start of -1 means no attached value.
+enum CliArg { Word(i64), Option(i64, i64, i64), EndOptions, End, TooLarge, Invalid }
+
+fn cli_read(index: i64, buffer: [i64], options: bool) -> CliArg {
+    if (index < 0) { return CliArg::Invalid; }
+    let size = argument_into(index, buffer);
+    if (size == -1) { return CliArg::End; }
+    if (size == -2) { return CliArg::TooLarge; }
+    if (!options || size < 2 || buffer[0] != 45 || buffer[1] != 45) {
+        return CliArg::Word(size);
+    }
+    if (size == 2) { return CliArg::EndOptions; }
+    let at = text_find(buffer, TextSpan { start: 2, end: size }, 61); // '='
+    if (at == 2) { return CliArg::Invalid; }
+    if (at < 0) { return CliArg::Option(size, -1, size); }
+    return CliArg::Option(at, at + 1, size);
+}

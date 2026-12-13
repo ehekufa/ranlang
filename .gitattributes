@@ -6,6 +6,13 @@ examples/** linguist-documentation=false
 test/** linguist-documentation=false
 tests/** linguist-documentation=false
 
-# Задаём зелёный язык-маркер для файлов Ran (.rn и .rh)
+# Задаём зелёный язык-маркер для файлов Ran (.rn, .rh и .rnc)
 *.rn linguist-language=Shell
 *.rh linguist-language=Shell
+*.rnc linguist-language=Shell
+
+# Shell launchers must remain executable text on Git Bash checkouts.
+tools/*.sh text eol=lf
+
+/singularity text eol=lf
+/compiler/bootstrap.c text eol=lf linguist-generated=true

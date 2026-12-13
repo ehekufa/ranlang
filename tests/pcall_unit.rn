@@ -1,0 +1,34 @@
+import "std:pcall";
+
+fn validate(value: i64) throws {
+    defer print("validate");
+    if (value < 0) { raise "negative"; }
+    if (value == 0) { return; }
+    print("accepted");
+}
+
+fn compute(value: i64) -> i64 throws {
+    defer print("compute");
+    try validate(value);
+    return value + 1;
+}
+
+fn report(value: i64) throws {
+    let n = try compute(value);
+    print(n);
+}
+
+fn main() {
+    match pcall(report(-1)) {
+        PcallUnitResult::Ok => { print("unexpected success"); },
+        PcallUnitResult::Err(message) => { print(message); },
+    }
+    match pcall(report(0)) {
+        PcallUnitResult::Ok => { print("ok"); },
+        PcallUnitResult::Err(message) => { print(message); },
+    }
+    match pcall(compute(3)) {
+        PcallResult::Ok(value) => { print(value); },
+        PcallResult::Err(message) => { print(message); },
+    }
+}

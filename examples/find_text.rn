@@ -1,0 +1,44 @@
+import "std:cli";
+import "std:file";
+
+fn print_matching_lines(handle: i64, needle: [i64], needle_size: i64) {
+    let line = alloc_array(8192);
+    defer free(line);
+    let pattern = TextSpan { start: 0, end: needle_size };
+    let mut number = 1;
+    while (true) {
+        match read_line_into(handle, line) {
+            LineRead::Line(size) => {
+                let span = TextSpan { start: 0, end: size };
+                if (text_find_span(line, span, needle, pattern) >= 0) { print(number); }
+            },
+            LineRead::End => { return; },
+            LineRead::TooLong => { print("A line exceeds 8192 bytes; search stopped"); return; },
+            _ => { print("Could not read input"); return; },
+        }
+        number = number + 1;
+    }
+}
+
+fn main() {
+    let needle = alloc_array(1024);
+    defer free(needle);
+    let path = alloc_array(4096);
+    defer free(path);
+    let needle_size = match cli_read(0, needle, false) { CliArg::Word(size) => size, _ => -1 };
+    let path_size = match cli_read(1, path, false) { CliArg::Word(size) => size, _ => -1 };
+    let no_space = []; // detect a third argument without keeping it
+    let extra = match cli_read(2, no_space, false) { CliArg::End => false, _ => true };
+    if (needle_size < 0 || path_size <= 0 || extra) {
+        print("Usage: find_text NEEDLE PATH (max 1024/4096 bytes)");
+        return;
+    }
+    match open_line_file_bytes(path, path_size) {
+        LineOpen::Opened(handle) => {
+            defer close_line_file(handle);
+            print_matching_lines(handle, needle, needle_size);
+        },
+        LineOpen::NotFound => { print("File not found"); },
+        _ => { print("Could not open input"); },
+    }
+}

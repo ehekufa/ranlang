@@ -1,0 +1,7 @@
+import "include/vec2.rnc";
+
+fn main() {
+    let origin = Vec2::new(1, 1);
+    let destination = Vec2::add(origin, Vec2::new(2, 3));
+    print(Vec2::length_squared(destination)); // 25
+}

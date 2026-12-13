@@ -1,0 +1,22 @@
+// A small C text emitter using the same primitives a Ran compiler can use.
+// Run from a scratch directory: this writes bootstrap-demo.c there.
+import "text";
+import "fs";
+
+fn append(buffer: [i64], used: i64, part: str) -> i64 {
+    return text_copy_bytes(buffer, used, part);
+}
+
+fn main() {
+    let buffer = alloc_array(1024);
+    defer free(buffer);
+    let mut used = 0;
+    used = append(buffer, used, "#include <stdio.h>\n\n");
+    used = append(buffer, used, "int main(void) {\n");
+    used = append(buffer, used, "    puts(\"Hello from Ran\");\n");
+    used = append(buffer, used, "    return 0;\n}\n");
+    let written = write_bytes("bootstrap-demo.c", buffer, used);
+    let loaded = read_bytes_into("bootstrap-demo.c", buffer);
+    let utf8_size = text_byte_len("é🍀");
+    print(written && loaded == used && utf8_size == 6);
+}

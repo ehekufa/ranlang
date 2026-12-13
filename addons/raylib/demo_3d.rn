@@ -1,0 +1,64 @@
+import "raylib.rnc";
+
+fn main() {
+    if !ray_open(640, 480, "glTF Test", 60) {
+        print("Failed to open window");
+        return;
+    }
+    defer ray_close();
+    
+    // Load the GLB model
+    let model = ray_load_model("cube.glb");
+    if model == 0 {
+        print("Failed to load model");
+        return;
+    }
+    print("Model loaded successfully");
+    defer ray_drop_model(model);
+    
+    // Set up camera
+    if !ray_camera_position(0, 0, 3000) {  // 3 units away
+        print("Failed to set camera position");
+        return;
+    }
+    if !ray_camera_target(0, 0, 0) {
+        print("Failed to set camera target");
+        return;
+    }
+    if !ray_camera_up(0, 1000, 0) {
+        print("Failed to set camera up");
+        return;
+    }
+    if !ray_camera_fovy(45000) {  // 45 degrees in millidegrees
+        print("Failed to set camera fovy");
+        return;
+    }
+    
+    // Begin 3D rendering
+    if !ray_begin_3d(true) {
+        print("Failed to begin 3D mode");
+        return;
+    }
+    defer ray_end_3d();
+    
+    // Begin drawing frame
+    if !ray_begin(33554431) {  // Dark blue background
+        print("Failed to begin drawing");
+        return;
+    }
+    defer ray_end();
+    
+    // Draw the model at origin
+    if !ray_draw_model(model, 0, 0, 0) {
+        print("Failed to draw model");
+        return;
+    }
+    
+    // Capture frame to verify rendering
+    if !ray_capture("frame_3d.png") {
+        print("Failed to capture frame");
+        return;
+    }
+    
+    print("3D rendering complete");
+}

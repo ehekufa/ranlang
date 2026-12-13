@@ -1,0 +1,74 @@
+name: Cloudline Game Build
+
+on:
+  push:
+    branches: [ main, 'arena/**' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  cloudline-linux:
+    name: Cloudline on Linux
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libgl1-mesa-dev libgl1-mesa-dri libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libasound2
+      
+      - name: Bootstrap Ran SDK
+        run: ./singularity bootstrap "$RUNNER_TEMP/ran-sdk"
+      
+      - name: Build Cloudline
+        run: |
+          bash tools/package-cloudline.sh "$RUNNER_TEMP/ran-sdk" "$RUNNER_TEMP/cloudline-release"
+          echo "✅ Cloudline built successfully on Linux!"
+          ls -lh "$RUNNER_TEMP/cloudline-release/game/"
+      
+      - name: Upload Cloudline Linux
+        uses: actions/upload-artifact@v6
+        with:
+          name: cloudline-linux
+          path: ${{ runner.temp }}/cloudline-release/game/
+          retention-days: 7
+
+  cloudline-android:
+    name: Cloudline APK for Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      
+      - name: Install Android NDK and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      
+      - name: Bootstrap Ran SDK
+        run: ./singularity bootstrap "$RUNNER_TEMP/ran-sdk"
+      
+      - name: Build Cloudline APK
+        run: |
+          bash tools/package-cloudline-android.sh "$RUNNER_TEMP/ran-sdk" "$RUNNER_TEMP/cloudline.apk"
+          echo "✅ Cloudline APK created!"
+          ls -lh "$RUNNER_TEMP/cloudline.apk"
+      
+      - name: Upload Cloudline APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: cloudline-android-apk
+          path: ${{ runner.temp }}/cloudline.apk
+          retention-days: 7

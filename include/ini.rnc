@@ -1,0 +1,31 @@
+import "text.rnc";
+
+// All returned offsets refer to the input buffer. The parser keeps no state.
+enum IniLine { Skip, Section(i64, i64), Entry(i64, i64, i64, i64), Invalid }
+
+fn ini_parse_line(buffer: [i64], span: TextSpan) -> IniLine {
+    if (!text_span_valid(buffer, span)) { return IniLine::Invalid; }
+    let line = text_trim_ascii(buffer, span);
+    if (line.start == line.end) { return IniLine::Skip; }
+    let first = buffer[line.start];
+    if (first == 59 || first == 35) { return IniLine::Skip; } // ; or #
+    if (text_find(buffer, line, 0) >= 0) { return IniLine::Invalid; }
+    if (first == 91) { // [section]
+        if (line.end - line.start < 2 || buffer[line.end - 1] != 93) { return IniLine::Invalid; }
+        let section = text_trim_ascii(buffer, TextSpan { start: line.start + 1, end: line.end - 1 });
+        if (section.start == section.end || text_find(buffer, section, 91) >= 0 || text_find(buffer, section, 93) >= 0) {
+            return IniLine::Invalid;
+        }
+        return IniLine::Section(section.start, section.end);
+    }
+    match text_split_once(buffer, line, 61) { // key = value
+        TextSplit::Split(start, at, end) => {
+            let key = text_trim_ascii(buffer, TextSpan { start: start, end: at });
+            if (key.start == key.end) { return IniLine::Invalid; }
+            let value = text_trim_ascii(buffer, TextSpan { start: at + 1, end: end });
+            return IniLine::Entry(key.start, key.end, value.start, value.end);
+        },
+        _ => { return IniLine::Invalid; },
+    }
+    return IniLine::Invalid;
+}

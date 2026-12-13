@@ -1,0 +1,67 @@
+// Ran language showcase for the features verified in this checkout.
+// Run from the repository root: ./singularity run examples/ran_1_0_showcase.rn
+// Planned syntax is not presented as implemented: multiline quoted strings,
+// string interpolation/concatenation, destructuring, generic functions, and
+// async/await are not accepted by the current compiler.
+
+struct Profile {
+    title: str,
+}
+
+struct User {
+    name: str,
+    age: i64,
+    profile: Profile?,
+}
+
+enum Shape {
+    Circle(f64),
+    Rectangle(f64, f64),
+}
+
+enum JobState {
+    Done(str),
+    Failed(str),
+    Waiting,
+}
+
+fn area(shape: Shape) -> f64 {
+    return match shape {
+        Shape::Circle(radius) => 3.14159 * radius * radius,
+        Shape::Rectangle(width, height) => width * height,
+    };
+}
+
+fn main() {
+    print("=== Ran feature showcase ===");
+
+    // Match expressions, enum payload patterns, and wildcard arms.
+    let circle = Shape::Circle(2.0);
+    print("Circle area:");
+    print(area(circle));
+
+    let rectangle = Shape::Rectangle(3.0, 4.0);
+    print("Rectangle area:");
+    print(area(rectangle));
+
+    let state = JobState::Done("assets packed");
+    match state {
+        JobState::Done(message) => { print(message); }
+        JobState::Failed(reason) => { print(reason); }
+        JobState::Waiting => { print("waiting"); }
+    }
+
+    // Nullable values, optional chaining, and null coalescing.
+    let missing_name: str? = null;
+    print(missing_name ?? "guest");
+    print(missing_name?.byte_len ?? 0);
+
+    let profile = Profile { title: "compiler", };
+    let user: User? = User { name: "Ada", age: 36, profile: profile, };
+    let no_user: User? = null;
+    print(user?.name ?? "unknown");
+    print(user?.profile?.title ?? "no profile");
+    print(no_user?.age ?? 0);
+
+    print("=== End of showcase ===");
+}

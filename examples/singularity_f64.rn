@@ -1,0 +1,11 @@
+// This program builds with --backend native on Linux x86-64.
+fn main() {
+    let mut value = -1.5;
+    value = (value * 4.0 + 2.0) / 2.0;
+    print(value);
+    print(value < 0.0 && value == -2.0);
+    let nan = 0.0 / 0.0;
+    print(nan == nan);
+    print(nan != nan);
+    print(nan <= value || nan >= value);
+}

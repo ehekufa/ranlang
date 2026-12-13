@@ -1,0 +1,58 @@
+name: Experimental Ran graphics
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths: &graphics-paths
+      - '.github/workflows/graphics.yml'
+      - 'compiler/**'
+      - 'runtime/**'
+      - 'examples/gpu_clear/**'
+      - 'examples/software_canvas/**'
+      - 'include/graphics/**'
+      - 'tests/graphics_canvas.rn'
+      - 'tools/**'
+      - 'singularity'
+  pull_request:
+    paths: *graphics-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulkan:
+    name: Ran canvas and Vulkan offscreen pixel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Vulkan headers and software driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers
+      - name: Build SDK and check software canvas
+        run: |
+          ./singularity bootstrap "$RUNNER_TEMP/graphics-sdk"
+          bash tools/graphics-check.sh "$RUNNER_TEMP/graphics-sdk/bin/singularity"
+      - name: Verify native Vulkan image clear and readback
+        run: |
+          set -euo pipefail
+          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -f "${drivers[0]}"
+          VK_ICD_FILENAMES="${drivers[0]}" bash tools/run-ran-gpu.sh "$RUNNER_TEMP/graphics-sdk/bin/singularity" vulkan
+
+  metal:
+    name: Build Metal adapter and check readback where available
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build SDK and link the native Metal example
+        run: |
+          ./singularity bootstrap "$RUNNER_TEMP/graphics-sdk"
+          status=0
+          bash tools/run-ran-gpu.sh "$RUNNER_TEMP/graphics-sdk/bin/singularity" metal || status=$?
+          if [[ $status == 77 ]]; then
+            echo '::notice::Metal linked successfully, but this runner has no Metal device. Readback was not tested.'
+          else
+            exit "$status"
+          fi

@@ -1,0 +1,14 @@
+import "std:quat";
+
+fn main() {
+    let start = Quat::identity();
+    let end = Quat::from_axis_angle(Vec3::new(0.0, 0.0, 1.0), 1.5707963267948966);
+    let halfway = Quat::nlerp(start, end, 0.5);
+    let point = Vec3::new(1.0, 0.0, 0.0);
+    let rotated = Quat::rotate(halfway, point);
+    let model = Mat4::mul(Mat4::translation(Vec3::new(0.0, 0.0, 2.0)), Quat::to_mat4(halfway));
+    let world = Mat4::transform_point(model, point);
+    print(rotated.x); // About 0.7071
+    print(rotated.y); // About 0.7071
+    print(world.z);   // 2
+}

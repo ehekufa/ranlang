@@ -1,0 +1,103 @@
+import "std:raylib";
+
+fn main() {
+    if !ray_open(1024, 768, "Ran Blender", 60) {
+        return;
+    }
+    
+    // Scene data: parallel arrays for objects (all in millimeters)
+    let obj_kinds = [0, 0, 1];              // 0 = cube, 1 = sphere
+    let obj_x = [0, 3000, -3000];           // X position
+    let obj_y = [0, 0, 1000];               // Y position
+    let obj_z = [0, 0, 0];                  // Z position
+    let obj_sx = [1000, 1500, 1000];        // X size/radius
+    let obj_sy = [1000, 1500, 1000];        // Y size
+    let obj_sz = [1000, 1500, 1000];        // Z size
+    let obj_colors = [4278190335, 16711935, 65535];
+    let mut selected_index = 0;
+    
+    // Set up camera
+    ray_camera_position(0, 5000, 10000);
+    ray_camera_target(0, 0, 0);
+    ray_camera_up(0, 1000, 0);
+    ray_camera_fovy(45000);
+    
+    while !ray_should_close() {
+        // Tab to cycle selection
+        if ray_key_pressed() == 9 {
+            selected_index = selected_index + 1;
+            if selected_index >= array_len(obj_kinds) {
+                selected_index = 0;
+            }
+        }
+        
+        ray_begin(505290495);
+        
+        ray_begin_3d(true);
+        
+        // Draw grid
+        ray_draw_grid(20, 1000);
+        
+        // Draw all objects
+        for (let mut i = 0; i < array_len(obj_kinds); i = i + 1) {
+            let kind = obj_kinds[i];
+            let px = obj_x[i];
+            let py = obj_y[i];
+            let pz = obj_z[i];
+            let color = obj_colors[i];
+            
+            if kind == 0 {  // Cube
+                ray_cube_size(obj_sx[i], obj_sy[i], obj_sz[i]);
+                ray_draw_cube(px, py, pz, color);
+                
+                // Draw selection wireframe
+                if i == selected_index {
+                    ray_cube_size(obj_sx[i] + 100, obj_sy[i] + 100, obj_sz[i] + 100);
+                    ray_draw_cube_wires(px, py, pz, 4294967295);
+                }
+            } else if kind == 1 {  // Sphere
+                ray_sphere_radius(obj_sx[i]);
+                ray_draw_sphere(px, py, pz, color);
+                
+                // Draw selection wireframe
+                if i == selected_index {
+                    let r = obj_sx[i];
+                    ray_cube_size(r * 2 + 100, r * 2 + 100, r * 2 + 100);
+                    ray_draw_cube_wires(px, py, pz, 4294967295);
+                }
+            }
+        }
+        
+        ray_end_3d();
+        
+        // Draw UI
+        let mut y = 50;
+        ray_text("Objects:", 20, y, 14, 4294967295);
+        y = y + 20;
+        
+        for (let mut i = 0; i < array_len(obj_kinds); i = i + 1) {
+            let kind = obj_kinds[i];
+            if kind == 0 {
+                ray_text("Cube", 20, y, 14, 4294967295);
+            } else {
+                ray_text("Sphere", 20, y, 14, 4294967295);
+            }
+            
+            if i == selected_index {
+                ray_text("  <- selected", 100, y, 14, 65535);
+            }
+            
+            y = y + 18;
+        }
+        
+        // Draw controls
+        y = 700;
+        ray_text("Controls:", 20, y, 12, 3435973887);
+        y = y + 18;
+        ray_text("Tab - Select next object", 20, y, 12, 3435973887);
+        
+        ray_end();
+    }
+    
+    ray_close();
+}

@@ -1,0 +1,86 @@
+import "text.rnc";
+
+// Standard padded Base64 (RFC 4648), with distinct input and output buffers.
+enum Base64Result { Written(i64), Invalid, NoSpace }
+
+fn base64_symbol(value: i64) -> i64 {
+    if (value < 26) { return 65 + value; }
+    if (value < 52) { return 97 + value - 26; }
+    if (value < 62) { return 48 + value - 52; }
+    if (value == 62) { return 43; }
+    return 47;
+}
+
+fn base64_digit(byte: i64) -> i64 {
+    if (byte >= 65 && byte <= 90) { return byte - 65; }
+    if (byte >= 97 && byte <= 122) { return byte - 97 + 26; }
+    if (byte >= 48 && byte <= 57) { return byte - 48 + 52; }
+    if (byte == 43) { return 62; }
+    if (byte == 47) { return 63; }
+    return -1;
+}
+
+fn base64_encode_into(input: [i64], span: TextSpan, output: [i64]) -> Base64Result {
+    if (!text_span_valid(input, span)) { return Base64Result::Invalid; }
+    let length = span.end - span.start;
+    let size = ((length + 2) / 3) * 4;
+    for (let mut i = span.start; i < span.end; i = i + 1) {
+        if (input[i] < 0 || input[i] > 255) { return Base64Result::Invalid; }
+    }
+    if (size > array_len(output)) { return Base64Result::NoSpace; }
+    let mut out = 0;
+    for (let mut i = span.start; i < span.end; i = i + 3) {
+        let remaining = span.end - i;
+        let a = input[i];
+        let mut b = 0;
+        let mut c = 0;
+        if (remaining > 1) { b = input[i + 1]; }
+        if (remaining > 2) { c = input[i + 2]; }
+        output[out] = base64_symbol(a / 4);
+        output[out + 1] = base64_symbol((a - (a / 4) * 4) * 16 + b / 16);
+        output[out + 2] = 61;
+        output[out + 3] = 61;
+        if (remaining > 1) { output[out + 2] = base64_symbol((b - (b / 16) * 16) * 4 + c / 64); }
+        if (remaining > 2) { output[out + 3] = base64_symbol(c - (c / 64) * 64); }
+        out = out + 4;
+    }
+    return Base64Result::Written(size);
+}
+
+fn base64_decode_into(input: [i64], span: TextSpan, output: [i64]) -> Base64Result {
+    if (!text_span_valid(input, span)) { return Base64Result::Invalid; }
+    let length = span.end - span.start;
+    if ((length / 4) * 4 != length) { return Base64Result::Invalid; }
+    let mut size = (length / 4) * 3;
+    let mut padding = 0;
+    // Validate before touching output; '=' can only occur in the final quartet.
+    for (let mut i = span.start; i < span.end; i = i + 4) {
+        let a = base64_digit(input[i]);
+        let b = base64_digit(input[i + 1]);
+        let c = base64_digit(input[i + 2]);
+        let d = base64_digit(input[i + 3]);
+        if (a < 0 || b < 0) { return Base64Result::Invalid; }
+        if (c < 0 || d < 0) {
+            if (i + 4 != span.end || input[i + 3] != 61) { return Base64Result::Invalid; }
+            padding = 1;
+            if (c < 0) {
+                if (input[i + 2] != 61 || (b / 16) * 16 != b) { return Base64Result::Invalid; }
+                padding = 2;
+            } else if ((c / 4) * 4 != c) { return Base64Result::Invalid; }
+        }
+    }
+    size = size - padding;
+    if (size > array_len(output)) { return Base64Result::NoSpace; }
+    let mut out = 0;
+    for (let mut i = span.start; i < span.end; i = i + 4) {
+        let a = base64_digit(input[i]);
+        let b = base64_digit(input[i + 1]);
+        let c = base64_digit(input[i + 2]);
+        let d = base64_digit(input[i + 3]);
+        output[out] = a * 4 + b / 16;
+        if (c >= 0) { output[out + 1] = (b - (b / 16) * 16) * 16 + c / 4; }
+        if (d >= 0) { output[out + 2] = (c - (c / 4) * 4) * 64 + d; }
+        out = out + 3;
+    }
+    return Base64Result::Written(size);
+}

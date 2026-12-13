@@ -1,0 +1,3 @@
+struct Settings { value: i64, }
+let settings = Settings { value: 30 };
+let base = settings.value;

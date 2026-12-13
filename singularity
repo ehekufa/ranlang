@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Checkout entry point. Keep an installed SDK separate from the source tree.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+if [[ ${1:-} == bootstrap ]]; then
+    shift
+    if [[ $# -gt 1 ]]; then printf 'Usage: ./singularity bootstrap [new-sdk-directory]\n' >&2; exit 2; fi
+    mkdir -p "$root/build"
+    exec bash "$root/tools/bootstrap-sdk.sh" "${1:-$root/build/singularity-sdk}"
+fi
+sdk=${SINGULARITY_SDK:-$root/build/singularity-sdk}
+if [[ ! -x $sdk/bin/singularity ]]; then
+    printf 'Install the Singularity SDK first: ./singularity bootstrap\n' >&2
+    exit 2
+fi
+exec "$sdk/bin/singularity" "$@"

@@ -1,120 +1,206 @@
-// Ran Mini FPS — компактная арена, вид от первого лица и преследующий противник.
-// Левый джойстик: движение; правый: поворот камеры; кнопки: прыжок и выстрел.
-let mut player_x = 3;
-let mut player_z = 3;
-let mut enemy_x = 12;
-let mut enemy_z = 12;
-let mut yaw = 0;
-let mut look_x = 0;
-let mut move_x = 0;
-let mut move_y = 0;
-let mut jumping = 0;
-let mut player_hp = 3;
-let mut score = 0;
-let mut enemy_hp = 2;
-let mut enemy_steps = 0;
+// CLOUDLINE • edit the layouts, jump and game rules here. Units: centimetres.
+// Codes at the C boundary: 0 = game picker, 1 = Skybound, 2 = Lantern Run.
+unsafe extern "C" {
+    fn cl_open() -> i64;
+    fn cl_poll() -> i64;
+    fn cl_steps() -> i64;
+    fn cl_action() -> i64;
+    fn cl_axis(axis: i64) -> i64;
+    fn cl_jump() -> i64;
+    fn cl_pose(x: i64, y: i64, z: i64, dx: i64, dz: i64) -> i64;
+    fn cl_begin(mode: i64, chips: i64, goal: i64, pad: i64) -> i64;
+    fn cl_platform(index: i64, x: i64, h: i64, z: i64, width: i64, depth: i64) -> i64;
+    fn cl_marker(kind: i64, x: i64, y: i64, z: i64) -> i64;
+    fn cl_end() -> i64;
+    fn cl_close() -> i64;
+}
 
-fn main() {
-    if (joystick_active("look")) {
-        let current_look_x = joystick_x("look");
-        if (current_look_x > look_x && current_look_x > 0) { yaw = yaw + current_look_x - look_x; }
-        if (current_look_x < look_x && current_look_x < 0) { yaw = yaw + current_look_x - look_x; }
-        look_x = current_look_x;
-    } else { look_x = 0; }
-    if (yaw >= 360) { yaw = yaw - 360; }
-    if (yaw < 0) { yaw = yaw + 360; }
+let mut mode = 0;
+let mut px = 0;
+let mut py = 0;
+let mut pz = 0;
+let mut vx = 0;
+let mut vz = 0;
+let mut vy = 0;
+let mut facing_x = 1;
+let mut facing_z = 0;
+let mut coyote = 0;
+let mut buffer = 0;
+let mut landed = 0;
+let mut checkpoint = 0;
+let mut a = false;
+let mut b = false;
+let mut c = false;
+let mut won = false;
 
-    if (joystick_active("move")) {
-        move_x = joystick_x("move");
-        move_y = joystick_y("move");
-    } else { move_x = 0; move_y = 0; }
+// A row has x, top y, z, width, depth, and four build-time collision limits.
+amber sky: frozen [i64] = build_sky(63) fuse valid_platforms;
+amber lantern: frozen [i64] = build_lantern(63) fuse valid_platforms;
 
-    if (button("jump", "JUMP")) { jumping = 2; }
-    if (button("fire", "FIRE")) {
-        let mut hit = false;
-        if (yaw < 45 || yaw >= 315) {
-            if (enemy_z > player_z && enemy_x >= player_x - 1 && enemy_x <= player_x + 1) { hit = true; }
-        }
-        if (yaw >= 45 && yaw < 135) {
-            if (enemy_x > player_x && enemy_z >= player_z - 1 && enemy_z <= player_z + 1) { hit = true; }
-        }
-        if (yaw >= 135 && yaw < 225) {
-            if (enemy_z < player_z && enemy_x >= player_x - 1 && enemy_x <= player_x + 1) { hit = true; }
-        }
-        if (yaw >= 225 && yaw < 315) {
-            if (enemy_x < player_x && enemy_z >= player_z - 1 && enemy_z <= player_z + 1) { hit = true; }
-        }
-        if (hit) {
-            enemy_hp = enemy_hp - 1;
-            if (enemy_hp <= 0) { score = score + 1; enemy_x = 12; enemy_z = 12; enemy_hp = 2; }
-        }
+// Edit the two raw layouts here. Platform #3 remains the checkpoint.
+amber fn pack_platforms(out: [i64], raw: [i64]) {
+    for (let mut p = 0; p < array_len(raw) / 5; p = p + 1) {
+        let i = p * 5;
+        let j = p * 9;
+        for (let mut k = 0; k < 5; k = k + 1) { out[j + k] = raw[i + k]; }
+        let rx = raw[i + 3] / 2 + 13;
+        let rz = raw[i + 4] / 2 + 13;
+        out[j + 5] = raw[i] - rx;
+        out[j + 6] = raw[i] + rx;
+        out[j + 7] = raw[i + 2] - rz;
+        out[j + 8] = raw[i + 2] + rz;
     }
-    if (button("restart", "RESTART")) {
-        player_x = 3; player_z = 3; enemy_x = 12; enemy_z = 12;
-        player_hp = 3; enemy_hp = 2; score = 0; jumping = 0; enemy_steps = 0;
+}
+
+amber fn build_sky(out: [i64]) {
+    let layout = [0,0,0,360,300, 0,30,-350,310,200, 130,75,-655,300,215,
+        110,35,-985,385,240, -110,100,-1310,310,180, -185,160,-1605,320,210, 70,110,-1950,500,275];
+    pack_platforms(out, layout);
+}
+
+amber fn build_lantern(out: [i64]) {
+    let layout = [0,0,0,420,200, 420,30,0,215,200, 745,95,0,225,200,
+        1080,35,0,260,200, 1450,100,0,220,200, 1770,155,0,220,200, 2150,60,0,360,200];
+    pack_platforms(out, layout);
+}
+
+// Guard the final static image, rather than trusting the packer to fill it.
+amber fn valid_platforms(layout: frozen [i64]) -> i64 {
+    let n = array_len(layout);
+    if (n < 36 || n / 9 * 9 != n) { return -2; }
+    for (let mut i = 0; i < n; i = i + 9) {
+        if (layout[i + 3] <= 0) { return i + 3; }
+        if (layout[i + 4] <= 0) { return i + 4; }
+        let rx = layout[i + 3] / 2 + 13;
+        let rz = layout[i + 4] / 2 + 13;
+        if (layout[i + 5] != layout[i] - rx) { return i + 5; }
+        if (layout[i + 6] != layout[i] + rx) { return i + 6; }
+        if (layout[i + 7] != layout[i + 2] - rz) { return i + 7; }
+        if (layout[i + 8] != layout[i + 2] + rz) { return i + 8; }
     }
+    return -1;
+}
 
-    if (tick()) {
-        // Forward/back and strafe are relative to the current camera heading.
-        if (move_y > 30) {
-            if (yaw >= 45 && yaw < 135 && player_x < 13) { player_x = player_x + 1; }
-            if (yaw >= 135 && yaw < 225 && player_z > 2) { player_z = player_z - 1; }
-            if (yaw >= 225 && yaw < 315 && player_x > 2) { player_x = player_x - 1; }
-            if ((yaw < 45 || yaw >= 315) && player_z < 13) { player_z = player_z + 1; }
-        }
-        if (move_y < -30) {
-            if (yaw >= 45 && yaw < 135 && player_x > 2) { player_x = player_x - 1; }
-            if (yaw >= 135 && yaw < 225 && player_z < 13) { player_z = player_z + 1; }
-            if (yaw >= 225 && yaw < 315 && player_x < 13) { player_x = player_x + 1; }
-            if ((yaw < 45 || yaw >= 315) && player_z > 2) { player_z = player_z - 1; }
-        }
-        if (move_x > 30) {
-            if (yaw >= 45 && yaw < 135 && player_z > 2) { player_z = player_z - 1; }
-            if (yaw >= 135 && yaw < 225 && player_x > 2) { player_x = player_x - 1; }
-            if (yaw >= 225 && yaw < 315 && player_z < 13) { player_z = player_z + 1; }
-            if ((yaw < 45 || yaw >= 315) && player_x < 13) { player_x = player_x + 1; }
-        }
-        if (move_x < -30) {
-            if (yaw >= 45 && yaw < 135 && player_z < 13) { player_z = player_z + 1; }
-            if (yaw >= 135 && yaw < 225 && player_x < 13) { player_x = player_x + 1; }
-            if (yaw >= 225 && yaw < 315 && player_z > 2) { player_z = player_z - 1; }
-            if ((yaw < 45 || yaw >= 315) && player_x > 2) { player_x = player_x - 1; }
-        }
+fn abs(v: i64) -> i64 { if (v < 0) { return 0 - v; } return v; }
 
-        enemy_steps = enemy_steps + 1;
-        if (enemy_steps >= 3) {
-            enemy_steps = 0;
-            if (enemy_x < player_x) { enemy_x = enemy_x + 1; }
-            if (enemy_x > player_x) { enemy_x = enemy_x - 1; }
-            if (enemy_z < player_z) { enemy_z = enemy_z + 1; }
-            if (enemy_z > player_z) { enemy_z = enemy_z - 1; }
-            if (enemy_x == player_x && enemy_z == player_z) {
-                player_hp = player_hp - 1; enemy_x = 12; enemy_z = 12;
-                if (player_hp <= 0) {
-                    player_x = 3; player_z = 3; enemy_x = 12; enemy_z = 12;
-                    player_hp = 3; score = 0;
-                }
+fn approach(v: i64, target: i64, rate: i64) -> i64 {
+    if (abs(target - v) <= rate) { return target; }
+    if (target > v) { return v + rate; }
+    return v - rate;
+}
+
+fn count() -> i64 {
+    let mut n = 0;
+    if (a) { n = n + 1; }
+    if (b) { n = n + 1; }
+    if (c) { n = n + 1; }
+    return n;
+}
+
+fn respawn(platforms: frozen [i64]) {
+    let p = checkpoint * 9;
+    px = platforms[p]; py = platforms[p + 1]; pz = platforms[p + 2];
+    vx = 0; vy = 0; vz = 0; coyote = 6; buffer = 0; landed = checkpoint;
+    facing_x = 1; facing_z = 0;
+    if (mode == 1) { facing_x = 0; facing_z = 0 - 1; }
+}
+
+fn start(to: i64, platforms: frozen [i64]) {
+    mode = to; checkpoint = 0;
+    a = false; b = false; c = false; won = false;
+    respawn(platforms);
+}
+
+// Pickups are placed as x, height of the nearby platform, z.
+fn close_to(markers: [i64], i: i64, radius: i64) -> bool {
+    let dx = px - markers[i];
+    let dz = pz - markers[i + 2];
+    return dx * dx + dz * dz < radius * radius && abs(py - markers[i + 1]) < 95;
+}
+
+fn tick(platforms: frozen [i64], markers: [i64], axis_x: i64, axis_z: i64) {
+    if (won) { return; }
+    let speed = 9;
+    vx = approach(vx, axis_x * speed / 100, 3);
+    vz = approach(vz, axis_z * speed / 100, 3);
+    if (abs(vx) > 0 || abs(vz) > 0) { facing_x = vx; facing_z = vz; }
+    px = px + vx; pz = pz + vz;
+    if (buffer > 0 && coyote > 0) {
+        vy = 19; coyote = 0; buffer = 0;
+    }
+    if (buffer > 0) { buffer = buffer - 1; }
+    if (coyote > 0) { coyote = coyote - 1; }
+    let old_y = py;
+    py = py + vy;
+    vy = vy - 1;
+    landed = 0 - 1;
+    if (vy <= 0) {
+        for (let mut i = 0; i < array_len(platforms); i = i + 9) {
+            let height = platforms[i + 1];
+            if (old_y >= height && py <= height && px > platforms[i + 5] && px < platforms[i + 6]
+                && pz > platforms[i + 7] && pz < platforms[i + 8]) {
+                py = height; vy = 0; coyote = 6; landed = i / 9;
+                if (landed == 3) { checkpoint = 3; }
             }
         }
-        if (jumping > 0) { jumping = jumping - 1; }
     }
+    if (py < 0 - 430) { respawn(platforms); }
+    if (close_to(markers, 0, 65)) { a = true; }
+    if (close_to(markers, 3, 65)) { b = true; }
+    if (close_to(markers, 6, 65)) { c = true; }
+    if (a && b && c && close_to(markers, 9, 75)) { won = true; }
+}
 
-    label("RAN MINI FPS · закрытая арена");
-    label("Левый стик: движение · правый: обзор");
-    print("Score:"); print(score); print("Здоровье:"); print(player_hp); print("Враг HP:"); print(enemy_hp); print("Поворот:"); print(yaw);
-    scene3d(16, 5, 16);
-    // Пол и четыре сплошные стены: границы не дают выйти за арену.
-    box3d(0, 0, 0, 16, 1, 16, 0x172536);
-    box3d(0, 1, 0, 16, 4, 1, 0x33536e);
-    box3d(0, 1, 15, 16, 4, 1, 0x33536e);
-    box3d(0, 1, 1, 1, 4, 14, 0x29465e);
-    box3d(15, 1, 1, 1, 4, 14, 0x29465e);
-    // Один яркий преследователь, видимый впереди по перспективе Raylib.
-    box3d(enemy_x, 1, enemy_z, 1, 2, 1, 0xf24f68);
-    box3d(enemy_x, 3, enemy_z, 1, 1, 1, 0xffb071);
-    if (jumping > 0) { camera3d(player_x, 4, player_z, yaw); }
-    else { camera3d(player_x, 2, player_z, yaw); }
+fn draw(platforms: frozen [i64], markers: [i64]) {
+    let mut goal = 0;
+    if (won) { goal = 1; }
+    let pose = unsafe { cl_pose(px, py, pz, facing_x, facing_z) };
+    let begin = unsafe { cl_begin(mode, count(), goal, landed) };
+    for (let mut i = 0; i < array_len(platforms); i = i + 9) {
+        let island = unsafe { cl_platform(i / 9, platforms[i], platforms[i + 1], platforms[i + 2], platforms[i + 3], platforms[i + 4]) };
+    }
+    if (!a) { let light_a = unsafe { cl_marker(1, markers[0], markers[1], markers[2]) }; }
+    if (!b) { let light_b = unsafe { cl_marker(1, markers[3], markers[4], markers[5]) }; }
+    if (!c) { let light_c = unsafe { cl_marker(1, markers[6], markers[7], markers[8]) }; }
+    let mut gate = 2;
+    if (a && b && c) { gate = 3; }
+    let portal = unsafe { cl_marker(gate, markers[9], markers[10], markers[11]) };
+    let end = unsafe { cl_end() };
+}
 
-    Joystick(150, 700, 112, "move");
-    Joystick(850, 700, 104, "look");
+fn main() {
+    let sky_lights = [0,30,-350, 110,35,-985, -185,160,-1605, 70,110,-1980];
+    let lantern_lights = [420,30,0, 1080,35,0, 1770,155,0, 2210,60,0];
+
+    mode = 0;
+    let opened = unsafe { cl_open() };
+    if (opened == 0) { return; }
+    defer { let close = unsafe { cl_close() }; }
+    let mut running = unsafe { cl_poll() };
+    while (running != 0) {
+        let action = unsafe { cl_action() };
+        if (action == 1) { start(1, sky); }
+        else if (action == 2) { start(2, lantern); }
+        else if (action == 3) { mode = 0; }
+        else if (action == 4 && mode == 1) { start(1, sky); }
+        else if (action == 4 && mode == 2) { start(2, lantern); }
+        if (mode == 0) {
+            let begin = unsafe { cl_begin(0, 0, 0, 0) };
+            let end = unsafe { cl_end() };
+        } else {
+            let jump = unsafe { cl_jump() };
+            if (jump != 0) { buffer = 7; }
+            let x = unsafe { cl_axis(0) };
+            let mut z = 0;
+            if (mode == 1) { z = unsafe { cl_axis(1) }; }
+            let steps = unsafe { cl_steps() };
+            for (let mut i = 0; i < steps; i = i + 1) {
+                if (mode == 1) { tick(sky, sky_lights, x, z); }
+                else { tick(lantern, lantern_lights, x, z); }
+            }
+            if (mode == 1) { draw(sky, sky_lights); }
+            else { draw(lantern, lantern_lights); }
+        }
+        running = unsafe { cl_poll() };
+    }
 }

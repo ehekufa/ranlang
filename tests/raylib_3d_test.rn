@@ -1,0 +1,29 @@
+import "std:raylib";
+
+fn main() {
+    // Test that 3D functions are callable and return expected types
+    // Note: This doesn't actually render since we're in test mode
+    
+    // Test camera functions return bool
+    let cam_pos: bool = ray_camera_position(0, 2000, 4000);
+    let cam_target: bool = ray_camera_target(0, 0, 0);
+    let cam_up: bool = ray_camera_up(0, 1000, 0);
+    let cam_fovy: bool = ray_camera_fovy(45000);
+    
+    // Test begin_3d returns bool
+    let begin: bool = ray_begin_3d(true);
+    
+    // Test end_3d returns bool
+    let end: bool = ray_end_3d();
+    
+    // Test model loading returns i64 (0 if no file, but function exists)
+    let model: i64 = ray_load_model("nonexistent.glb");
+    
+    // Test drop_model returns bool
+    let drop: bool = ray_drop_model(model);
+    
+    // Test draw_model returns bool
+    let draw: bool = ray_draw_model(model, 0, 0, 0);
+    
+    print("3D functions callable");
+}

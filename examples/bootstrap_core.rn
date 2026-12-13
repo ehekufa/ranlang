@@ -1,0 +1,93 @@
+// Designed for the restricted compiler/bootstrap.rn grammar.
+enum Visibility { Hidden(), Visible, };
+enum Event { Idle, Data(i64, str, Visibility), Dropped(i64), }
+struct Pending { event: Event, }
+struct Point { x: i64, y: int, };
+struct Shape { point: Point, label: str, visibility: Visibility, }
+let default_shape = Shape { visibility: Visibility::Hidden(), point: Point { y: 8, x: 5 }, label: "origin", };
+let mut step = 4;
+let mut visits = 0;
+let mut values = alloc_array(3);
+
+fn main() {
+    for (let mut i = 0; i < array_len(values); i = i + 1) {
+        if (i == 1) { values[i] = 3; continue; }
+        values[i] = scale(i) - 1;
+    }
+    if (values[1] == 3 && values[2] + values[0] == 6) {
+        print("bootstrap core");
+        print(values[2] + 4 / 2 * 3);
+    } else { print("unexpected result"); }
+    let message = label(true);
+    let verified = message == "typed";
+    print(message);
+    print(verified);
+    let mut shape = default_shape;
+    let copy = shape.point;
+    shape.point.x = shape.point.x + 7;
+    print(shape.point.x);
+    print(copy.x);
+    shape.point = Point { x: copy.y, y: 10 };
+    print(shape.point.x);
+    shape = Shape { point: copy, label: "updated", visibility: Visibility::Hidden };
+    print(shape.label);
+    let before = shape.visibility;
+    shape.visibility = toggle(before);
+    print(shape.visibility == Visibility::Visible);
+    print(before != shape.visibility);
+    let picked = match record_visit() {
+        -2 | -1 => match shape.label { "updated" => 31, _ => 0, },
+        _ => record_visit(),
+    };
+    print(picked);
+    print(visits);
+    let pair = (match true { true => 5, false => 0 }) + (match false { false => 6, _ => 0 });
+    print(pair);
+    for (let mut j = 0; j < 3; j = j + 1) {
+        match j {
+            0 => continue;
+            1 => print("step");
+            _ => { break; }
+        }
+    }
+    let mut pending = Pending { event: Event::Data(42, "parsed", Visibility::Visible,), };
+    let first_event = pending.event;
+    match pending.event {
+        Event::Idle | Event::Dropped(_) => print("unexpected event");
+        Event::Data(number, message_text, showing) => {
+            pending.event = Event::Idle;
+            print(number);
+            print(message_text);
+            print(showing == Visibility::Visible);
+        }
+    }
+    let saved_message = match first_event {
+        Event::Data(_, text_value, _) => text_value,
+        _ => "missing",
+    };
+    print(saved_message);
+    let dropped = match Event::Dropped(7) { Event::Dropped(count) => count, _ => 0, };
+    print(dropped);
+    let after = 19;
+    print(after);
+    free(values);
+}
+
+fn scale(n: i64) -> i64 { return n * step; }
+
+fn label(ok: bool) -> str {
+    if (ok) { return "typed"; }
+    return "unexpected";
+}
+
+fn toggle(value: Visibility) -> Visibility {
+    return match value {
+        Visibility::Hidden() => Visibility::Visible,
+        Visibility::Visible => Visibility::Hidden,
+    };
+}
+
+fn record_visit() -> i64 {
+    visits = visits + 1;
+    return -2;
+}

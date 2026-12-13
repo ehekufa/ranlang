@@ -1,0 +1,17 @@
+import "std:file";
+import "std:text";
+
+fn main() {
+    let buffer = alloc_array(128);
+    defer free(buffer);
+    let used = match text_append(buffer, 0, "# generated settings\nport = 8080\n") {
+        TextAppend::Appended(next) => next,
+        _ => -1,
+    };
+    if (used < 0) { print("Settings buffer is too small"); return; }
+    match replace_file_from("settings.generated.txt", buffer, used) {
+        FileWrite::Written => { print("Saved settings.generated.txt"); },
+        FileWrite::NoSpace => { print("No space left to save settings"); },
+        _ => { print("Could not save settings"); },
+    }
+}

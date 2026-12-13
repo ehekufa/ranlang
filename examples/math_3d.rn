@@ -1,0 +1,14 @@
+import "std:vec3";
+import "std:mat4";
+
+fn main() {
+    let vertex = Vec3::new(2.0, 0.0, 0.0);
+    let rotation = Mat4::rotation_z(1.5707963267948966);
+    let translation = Mat4::translation(Vec3::new(4.0, 1.0, -2.0));
+    // Rotate in local space first, then move into world space.
+    let model = Mat4::mul(translation, rotation);
+    let world = Mat4::transform_point(model, vertex);
+    print(world.x); // 4
+    print(world.y); // 3
+    print(world.z); // -2
+}

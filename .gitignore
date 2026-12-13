@@ -1,9 +1,9 @@
 /target/
 /build/
-/app/build/
 /.gradle/
 /examples/hello.c
 /examples/hello
 *.apk
 *.vsix
 /.local/android-signing/
+/android-aot/build/

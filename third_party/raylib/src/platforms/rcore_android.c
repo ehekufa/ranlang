@@ -981,6 +981,15 @@ static void AndroidCommandCallback(struct android_app *app, int32_t cmd)
                 {
                     CORE.Window.display.width = ANativeWindow_getWidth(platform.app->window);
                     CORE.Window.display.height = ANativeWindow_getHeight(platform.app->window);
+                    // A newly attached NativeActivity surface can report 0 or 1 px
+                    // before its first layout. Avoid creating a singular render
+                    // scale; the explicit buffer size below sets both dimensions.
+                    if ((CORE.Window.display.width <= 1 || CORE.Window.display.height <= 1) &&
+                        CORE.Window.screen.width > 1 && CORE.Window.screen.height > 1)
+                    {
+                        CORE.Window.display.width = CORE.Window.screen.width;
+                        CORE.Window.display.height = CORE.Window.screen.height;
+                    }
 
                     // Initialize graphics device (display device and OpenGL context)
                     InitGraphicsDevice();

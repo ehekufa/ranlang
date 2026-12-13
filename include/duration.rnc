@@ -1,0 +1,43 @@
+// Elapsed, nonnegative milliseconds, not wall-clock time.
+enum DurationParts { Parts(i64, i64, i64, i64), Invalid }
+enum DurationFormat { Written(i64), Invalid, NoSpace }
+
+fn duration_split(ms: i64) -> DurationParts {
+    if (ms < 0) { return DurationParts::Invalid; }
+    let seconds = ms / 1000;
+    let minutes = seconds / 60;
+    let hours = minutes / 60;
+    return DurationParts::Parts(hours, minutes - hours * 60, seconds - minutes * 60, ms - seconds * 1000);
+}
+
+fn duration_write_decimal(output: [i64], start: i64, width: i64, number: i64) {
+    let mut value = number;
+    for (let mut i = start + width - 1; i >= start; i = i - 1) {
+        let next = value / 10;
+        output[i] = 48 + value - next * 10;
+        value = next;
+    }
+}
+
+// HH:MM:SS.mmm, with hours at least two digits and no trailing NUL.
+fn duration_format_into(ms: i64, output: [i64]) -> DurationFormat {
+    let parts = duration_split(ms);
+    match parts {
+        DurationParts::Invalid => { return DurationFormat::Invalid; },
+        DurationParts::Parts(hours, minutes, seconds, millis) => {
+            let mut width = 2;
+            let mut rest = hours / 100;
+            while (rest > 0) { width = width + 1; rest = rest / 10; }
+            let size = width + 10;
+            if (array_len(output) < size) { return DurationFormat::NoSpace; }
+            duration_write_decimal(output, 0, width, hours);
+            output[width] = 58;
+            duration_write_decimal(output, width + 1, 2, minutes);
+            output[width + 3] = 58;
+            duration_write_decimal(output, width + 4, 2, seconds);
+            output[width + 6] = 46;
+            duration_write_decimal(output, width + 7, 3, millis);
+            return DurationFormat::Written(size);
+        },
+    }
+}

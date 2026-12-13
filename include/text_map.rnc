@@ -1,0 +1,95 @@
+import "text.rnc";
+
+// Layout: max key size, followed by slots (state, key length, value, key bytes).
+enum TextMapPut { Inserted, Updated, Full, KeyTooLong, InvalidKey, InvalidStorage }
+enum TextMapGet { Value(i64), Missing, KeyTooLong, InvalidKey, InvalidStorage }
+
+fn text_map_slots(words: i64, width: i64) -> i64 {
+    if (words < 5 || width < 1 || width > words - 4) { return 0; }
+    let stride = width + 3;
+    let count = (words - 1) / stride;
+    if (count * stride != words - 1) { return 0; }
+    return count;
+}
+
+fn text_map_init(storage: [i64], key_bytes: i64) -> bool {
+    let count = text_map_slots(array_len(storage), key_bytes);
+    if (count == 0) { return false; }
+    storage[0] = key_bytes;
+    for (let mut i = 0; i < count; i = i + 1) { storage[1 + i * (key_bytes + 3)] = 0; }
+    return true;
+}
+
+// Live row >= 0; free row encoded as -5 - row. Other codes are errors.
+fn text_map_probe(storage: [i64], key: [i64], span: TextSpan) -> i64 {
+    let words = array_len(storage);
+    if (words < 5) { return -4; }
+    let width = storage[0];
+    let slots = text_map_slots(words, width);
+    if (slots == 0) { return -4; }
+    if (!text_span_valid(key, span)) { return -2; }
+    let size = span.end - span.start;
+    if (size > width) { return -3; }
+    let mut slot = 0;
+    for (let mut i = span.start; i < span.end; i = i + 1) {
+        let byte = key[i];
+        if (byte < 0 || byte > 255) { return -2; }
+        let hash = slot * 263 + byte + 1;
+        slot = hash - (hash / slots) * slots;
+    }
+    let mut available = -1;
+    for (let mut i = 0; i < slots; i = i + 1) {
+        let row = 1 + slot * (width + 3);
+        let state = storage[row];
+        if (state == 1 && storage[row + 1] == size) {
+            let stored = TextSpan { start: row + 3, end: row + 3 + size };
+            if (text_equal(storage, stored, key, span)) { return row; }
+        }
+        if (state == 0) {
+            if (available < 0) { available = row; }
+            break;
+        }
+        if (state == 2 && available < 0) { available = row; }
+        slot = slot + 1;
+        if (slot == slots) { slot = 0; }
+    }
+    if (available < 0) { return -1; }
+    return -5 - available;
+}
+
+fn text_map_put(storage: [i64], key: [i64], span: TextSpan, value: i64) -> TextMapPut {
+    let result = text_map_probe(storage, key, span);
+    if (result >= 0) {
+        storage[result + 2] = value;
+        return TextMapPut::Updated;
+    }
+    if (result == -1) { return TextMapPut::Full; }
+    if (result == -2) { return TextMapPut::InvalidKey; }
+    if (result == -3) { return TextMapPut::KeyTooLong; }
+    if (result == -4) { return TextMapPut::InvalidStorage; }
+    let row = -5 - result;
+    let size = span.end - span.start;
+    for (let mut i = 0; i < size; i = i + 1) { storage[row + 3 + i] = key[span.start + i]; }
+    storage[row + 1] = size;
+    storage[row + 2] = value;
+    storage[row] = 1;
+    return TextMapPut::Inserted;
+}
+
+fn text_map_get(storage: [i64], key: [i64], span: TextSpan) -> TextMapGet {
+    let row = text_map_probe(storage, key, span);
+    if (row >= 0) { return TextMapGet::Value(storage[row + 2]); }
+    return match row {
+        -2 => TextMapGet::InvalidKey,
+        -3 => TextMapGet::KeyTooLong,
+        -4 => TextMapGet::InvalidStorage,
+        _ => TextMapGet::Missing,
+    };
+}
+
+fn text_map_remove(storage: [i64], key: [i64], span: TextSpan) -> bool {
+    let row = text_map_probe(storage, key, span);
+    if (row < 0) { return false; }
+    storage[row] = 2;
+    return true;
+}

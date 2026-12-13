@@ -1,0 +1,72 @@
+import "std:quat";
+import "math";
+
+fn near(a: f64, b: f64) -> bool { return abs_f64(a - b) < 1e-12; }
+
+fn vector_near(a: Vec3, b: Vec3) -> bool {
+    return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z);
+}
+
+fn quat_near(a: Quat, b: Quat) -> bool {
+    return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z) && near(a.w, b.w);
+}
+
+fn check_normalization() -> bool {
+    let identity = Quat::identity();
+    let expected = Quat::new(0.6, 0.0, 0.0, 0.8);
+    let inf = 1e300 * 1e300;
+    let nan = inf - inf;
+    let axis = Vec3::new(0.0, 1.0, 0.0);
+    return quat_near(Quat::normalize(Quat::new(3e300, 0.0, 0.0, 4e300)), expected)
+        && quat_near(Quat::normalize(Quat::new(3e-300, 0.0, 0.0, 4e-300)), expected)
+        && quat_near(Quat::normalize(Quat::new(0.0, 0.0, 0.0, 0.0)), identity)
+        && quat_near(Quat::normalize(Quat::new(0.0, 1.0, 0.0, inf)), identity)
+        && quat_near(Quat::normalize(Quat::new(0.0, 1.0, 0.0, nan)), identity)
+        && quat_near(Quat::from_axis_angle(Vec3::new(0.0, 0.0, 0.0), 1.0), identity)
+        && quat_near(Quat::from_axis_angle(axis, inf), identity)
+        && quat_near(Quat::from_axis_angle(axis, nan), identity);
+}
+
+fn check_rotation() -> bool {
+    let angle = 1.5707963267948966;
+    let x = Vec3::new(1.0, 0.0, 0.0);
+    let y = Vec3::new(0.0, 1.0, 0.0);
+    let z = Vec3::new(0.0, 0.0, 1.0);
+    let around_x = Quat::from_axis_angle(Vec3::scale(x, 1e-300), angle);
+    let around_z = Quat::from_axis_angle(Vec3::scale(z, 1e300), angle);
+    let combined = Quat::mul(around_z, around_x);
+    let mixed = Quat::from_axis_angle(Vec3::new(1.0, -2.0, 3.0), 0.8);
+    let test = Vec3::new(4.0, 5.0, -3.0);
+    let rotated = Quat::rotate(mixed, test);
+    let matrix = Quat::to_mat4(mixed);
+    let transformed = Mat4::transform_point(matrix, test);
+    let sign_flip = Quat::new(-mixed.x, -mixed.y, -mixed.z, -mixed.w);
+    return vector_near(Quat::rotate(around_z, x), y)
+        && vector_near(Quat::rotate(combined, y), z)
+        && vector_near(Quat::rotate(Quat::mul(around_x, around_z), y), Vec3::new(-1.0, 0.0, 0.0))
+        && vector_near(Mat4::transform_direction(Mat4::mul(Quat::to_mat4(around_z), Quat::to_mat4(around_x)), y), z)
+        && vector_near(rotated, transformed) && vector_near(transformed, Mat4::transform_direction(matrix, test))
+        && vector_near(rotated, Quat::rotate(sign_flip, test))
+        && vector_near(Quat::rotate(Quat::conjugate(mixed), rotated), test)
+        && near(Vec3::length(rotated), Vec3::length(test))
+        && matrix.m30 == 0.0 && matrix.m31 == 0.0 && matrix.m32 == 0.0 && matrix.m33 == 1.0;
+}
+
+fn check_interpolation() -> bool {
+    let start = Quat::identity();
+    let finish = Quat::from_axis_angle(Vec3::new(0.0, 0.0, 1.0), 1.5707963267948966);
+    let opposite = Quat::new(-finish.x, -finish.y, -finish.z, -finish.w);
+    let half = Quat::nlerp(start, opposite, 0.5);
+    let root_half = sqrt(0.5);
+    return near(Quat::dot(half, half), 1.0)
+        && vector_near(Quat::rotate(half, Vec3::new(1.0, 0.0, 0.0)), Vec3::new(root_half, root_half, 0.0))
+        && quat_near(Quat::nlerp(start, opposite, -1.0), start)
+        && quat_near(Quat::nlerp(start, opposite, 2.0), finish)
+        && quat_near(Quat::nlerp(finish, opposite, 0.5), finish);
+}
+
+fn main() {
+    print(check_normalization());
+    print(check_rotation());
+    print(check_interpolation());
+}

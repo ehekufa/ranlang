@@ -1,0 +1,19 @@
+// Function arguments and eager operands execute left to right; lazy branches
+// of match remain unevaluated. Mutable global state makes the order observable.
+let mut counter = 0;
+
+fn next_value() -> i64 {
+    counter = counter + 1;
+    return counter;
+}
+
+fn combine(left: i64, right: i64) -> i64 { return left * 10 + right; }
+
+fn main() {
+    print(combine(next_value(), combine(next_value(), next_value())));
+    print(next_value() - next_value());
+    print(next_value() + counter);
+    print(match false { true => next_value(), false => counter });
+    defer print(combine(next_value(), next_value()));
+    print(combine(0, next_value()));
+}

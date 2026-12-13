@@ -1,0 +1,157 @@
+import "std:clock";
+import "std:date";
+import "std:duration";
+import "std:text";
+
+fn date_matches(result: DateResult, y: i64, m: i64, d: i64) -> bool {
+    match result {
+        DateResult::Valid(year, month, day) => { return year == y && month == m && day == d; },
+        DateResult::Invalid => { return false; },
+    }
+}
+
+fn date_rejected(result: DateResult) -> bool {
+    match result {
+        DateResult::Valid(year, month, day) => { return false; },
+        DateResult::Invalid => { return true; },
+    }
+}
+
+fn date_round_trip(days: i64) -> bool {
+    let decoded = date_from_unix_days(days);
+    match decoded {
+        DateResult::Valid(y, m, d) => {
+            let date = Date { year: y, month: m, day: d };
+            let encoded = date_to_unix_days(date);
+            match encoded {
+                DateDays::Days(value) => { return value == days; },
+                DateDays::Invalid => { return false; },
+            }
+        },
+        DateResult::Invalid => { return false; },
+    }
+}
+
+fn check_dates() -> bool {
+    if (!date_leap_year(2000) || date_leap_year(1900) || date_leap_year(2100) || !date_leap_year(2024)) { return false; }
+    if (date_days_in_month(2024, 2) != 29 || date_days_in_month(2025, 2) != 28 || date_days_in_month(2025, 13) != 0) { return false; }
+    if (!date_matches(date_parse_iso("2000-02-29"), 2000, 2, 29) ||
+        !date_rejected(date_parse_iso("1900-02-29")) || !date_rejected(date_parse_iso("2000-2-29")) ||
+        !date_rejected(date_parse_iso("٢٠٠٠-02-29")) || !date_rejected(date_parse_iso("2000/02/29")) ||
+        !date_rejected(date_parse_iso("0000-01-01")) || !date_rejected(date_parse_iso("2024-04-31"))) { return false; }
+    let embedded = [0, 50, 48, 50, 52, 45, 48, 50, 45, 50, 57, 0];
+    let span = TextSpan { start: 1, end: 11 };
+    let invalid = TextSpan { start: -1, end: 9 };
+    if (!date_matches(date_parse_iso_bytes(embedded, span), 2024, 2, 29) ||
+        !date_rejected(date_parse_iso_bytes(embedded, invalid))) { return false; }
+    if (!date_matches(date_from_unix_seconds(-1), 1969, 12, 31) || !date_matches(date_from_unix_seconds(-86401), 1969, 12, 30) ||
+        !date_matches(date_from_unix_days(0), 1970, 1, 1) || !date_matches(date_from_unix_days(19782), 2024, 2, 29) ||
+        !date_matches(date_from_unix_days(-719162), 1, 1, 1) || !date_matches(date_from_unix_days(2932896), 9999, 12, 31) ||
+        !date_rejected(date_from_unix_days(2932897)) || !date_rejected(date_from_unix_seconds(-9223372036854775807 - 1)) ||
+        !date_rejected(date_from_unix_seconds(9223372036854775807))) { return false; }
+    let epoch = Date { year: 1970, month: 1, day: 1 };
+    let sunday = Date { year: 1969, month: 12, day: 28 };
+    let invalid_date = Date { year: 9999, month: 1, day: 0 };
+    if (date_iso_weekday(epoch) != 4 || date_iso_weekday(sunday) != 7 || date_iso_weekday(invalid_date) != 0) { return false; }
+    for (let mut days = -719162; days <= 2932896; days = days + 251) {
+        if (!date_round_trip(days)) { return false; }
+    }
+    return true;
+}
+
+fn buffer_matches(output: [i64], count: i64, expected: str) -> bool {
+    let bytes = alloc_array(text_byte_len(expected));
+    defer free(bytes);
+    let end = text_copy_bytes(bytes, 0, expected);
+    let a = TextSpan { start: 0, end: count };
+    let b = TextSpan { start: 0, end: end };
+    return text_equal(output, a, bytes, b);
+}
+
+fn check_date_format() -> bool {
+    let value = Date { year: 1, month: 2, day: 3 };
+    let invalid = Date { year: 2024, month: 2, day: 30 };
+    let short = [7];
+    let mut output = alloc_array(11);
+    defer free(output);
+    output[10] = 77;
+    let too_small = date_format_iso_into(value, short);
+    let malformed = date_format_iso_into(invalid, short);
+    match too_small {
+        DateFormat::NoSpace => { if (short[0] != 7) { return false; } },
+        DateFormat::Invalid => { return false; },
+        DateFormat::Written(size) => { return false; },
+    }
+    match malformed {
+        DateFormat::Invalid => { if (short[0] != 7) { return false; } },
+        DateFormat::NoSpace => { return false; },
+        DateFormat::Written(size) => { return false; },
+    }
+    let result = date_format_iso_into(value, output);
+    match result {
+        DateFormat::Written(size) => { return output[10] == 77 && buffer_matches(output, size, "0001-02-03"); },
+        DateFormat::NoSpace => { return false; },
+        DateFormat::Invalid => { return false; },
+    }
+}
+
+fn duration_matches(ms: i64, expected: str) -> bool {
+    let output = alloc_array(32);
+    defer free(output);
+    let actual = duration_format_into(ms, output);
+    match actual {
+        DurationFormat::Written(size) => { return buffer_matches(output, size, expected); },
+        DurationFormat::Invalid => { return false; },
+        DurationFormat::NoSpace => { return false; },
+    }
+}
+
+fn check_durations() -> bool {
+    if (!duration_matches(0, "00:00:00.000") || !duration_matches(3723456, "01:02:03.456") ||
+        !duration_matches(360000000, "100:00:00.000") ||
+        !duration_matches(9223372036854775807, "2562047788015:12:55.807")) { return false; }
+    let small = [8, 9];
+    let too_small = duration_format_into(0, small);
+    let negative = duration_format_into(-1, small);
+    match too_small {
+        DurationFormat::NoSpace => { if (small[0] != 8 || small[1] != 9) { return false; } },
+        DurationFormat::Invalid => { return false; },
+        DurationFormat::Written(size) => { return false; },
+    }
+    match negative {
+        DurationFormat::Invalid => { return small[0] == 8 && small[1] == 9; },
+        DurationFormat::NoSpace => { return false; },
+        DurationFormat::Written(size) => { return false; },
+    }
+}
+
+fn check_clocks() -> bool {
+    let watch = clock_start();
+    let first = clock_elapsed_ms(watch);
+    let last = clock_elapsed_ms(watch);
+    if (first < 0 || last < first || clock_elapsed_seconds(watch) < 0.0) { return false; }
+    let before_epoch = clock_utc_from_unix_seconds(-1);
+    match before_epoch {
+        ClockUtc::Time(y, m, d, h, n, s) => {
+            if (y != 1969 || m != 12 || d != 31 || h != 23 || n != 59 || s != 59) { return false; }
+        },
+        ClockUtc::Unavailable => { return false; },
+    }
+    let date = clock_utc_date();
+    if (date_rejected(date)) { return false; }
+    let now = clock_utc_now();
+    match now {
+        ClockUtc::Time(y, m, d, h, n, s) => {
+            let today = Date { year: y, month: m, day: d };
+            return date_valid(today) && h >= 0 && h < 24 && n >= 0 && n < 60 && s >= 0 && s < 60;
+        },
+        ClockUtc::Unavailable => { return false; },
+    }
+}
+
+fn main() {
+    print(check_dates());
+    print(check_date_format());
+    print(check_durations());
+    print(check_clocks());
+}

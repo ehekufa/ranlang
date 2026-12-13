@@ -1,0 +1,148 @@
+import "fs";
+
+// Packed vertices: signed normalized XY, normalized UV, RGBA.
+// Negative XY values are stored as their two's-complement byte representation.
+amber left_mesh = [144, 160, 0, 0, 255, 0, 0, 255,
+                   244, 160, 0, 0, 255, 0, 0, 255,
+                   194,  96, 0, 0, 255, 0, 0, 255] fuse valid_vertices;
+amber accent_mesh = [230, 44, 80, 0, 255, 255, 255, 255,
+                       26, 44, 175, 0, 255, 255, 255, 255,
+                      230, 116, 80, 255, 255, 255, 255, 255,
+                       26, 116, 175, 255, 255, 255, 255, 255] fuse valid_vertices;
+amber right_mesh = [12, 160, 0, 0, 0, 255, 0, 255,
+                   112, 160, 0, 0, 0, 255, 0, 255,
+                    62,  96, 0, 0, 0, 255, 0, 255] fuse valid_vertices;
+
+amber triangle_indices = [0, 1, 2] fuse valid_triangle;
+amber quad_indices = [0, 1, 2, 2, 1, 3] fuse valid_quad;
+
+amber left_boxes = [-200, -20, -80, 24, -68, 16, -32, 40] fuse valid_boxes;
+amber right_boxes = [80, -20, 200, 24] fuse valid_boxes;
+
+// A 4x2 atlas: the red triangle samples white; the quad spans multiple texels.
+amber left_tex = [255, 255, 255, 255, 0, 0, 255, 255, 255, 255, 0, 255, 255, 255, 0, 255,
+                  255, 255, 255, 255, 0, 0, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255] fuse valid_left_tex;
+amber right_tex = [255, 128, 255, 255] fuse valid_right_tex;
+
+amber fn valid_tex(tex: frozen [i64], size: i64) -> bool {
+    if (array_len(tex) != size) { return false; }
+    for value in tex { if (value < 0 || value > 255) { return false; } }
+    return true;
+}
+
+amber fn valid_left_tex(tex: frozen [i64]) -> bool { return valid_tex(tex, 32); }
+amber fn valid_right_tex(tex: frozen [i64]) -> bool { return valid_tex(tex, 4); }
+
+amber fn valid_boxes(boxes: frozen [i64]) -> bool {
+    let size = array_len(boxes);
+    if (size == 0 || (size / 4) * 4 != size) { return false; }
+    for coord in boxes { if (coord < -2147483648 || coord > 2147483647) { return false; } }
+    for (let mut i = 0; i < size; i = i + 4) {
+        if (boxes[i] >= boxes[i + 2] || boxes[i + 1] >= boxes[i + 3]) { return false; }
+    }
+    return true;
+}
+
+amber fn valid_indices(indices: frozen [i64], vertices: i64, count: i64) -> bool {
+    if (array_len(indices) != count) { return false; }
+    for index in indices { if (index < 0 || index >= vertices) { return false; } }
+    return true;
+}
+
+amber fn valid_triangle(indices: frozen [i64]) -> bool { return valid_indices(indices, 3, 3); }
+amber fn valid_quad(indices: frozen [i64]) -> bool { return valid_indices(indices, 4, 6); }
+
+amber fn valid_vertices(mesh: frozen [i64]) -> bool {
+    if (array_len(mesh) != 24 && array_len(mesh) != 32) { return false; }
+    for value in mesh { if (value < 0 || value > 255) { return false; } }
+    for (let mut i = 0; i < array_len(mesh); i = i + 8) {
+        if (mesh[i + 7] != 255) { return false; }
+    }
+    return true;
+}
+
+fn put_u32(image: [i64], offset: i64, value: i64) {
+    let mut rest = value;
+    for (let mut i = 0; i < 4; i = i + 1) {
+        let next = rest / 256;
+        image[offset + i] = rest - next * 256;
+        rest = next;
+    }
+}
+
+fn put_i32(image: [i64], offset: i64, value: i64) {
+    if (value < 0) { put_u32(image, offset, value + 4294967296); }
+    else { put_u32(image, offset, value); }
+}
+
+fn mesh_row(image: [i64], at: i64, vertices: i64, vertex_count: i64, indices: i64, index_count: i64) {
+    put_u32(image, at, vertices);
+    put_u32(image, at + 4, vertex_count);
+    put_u32(image, at + 8, indices);
+    put_u32(image, at + 12, index_count);
+}
+
+fn main() {
+    let scene_table = 44;
+    let row_b = scene_table + 36;
+    let mesh_table = row_b + 36;
+    let payload = mesh_table + 3 * 16;
+    let second_mesh = payload + array_len(left_mesh);
+    let third_mesh = second_mesh + array_len(accent_mesh);
+    let index_data = third_mesh + array_len(right_mesh);
+    let collision_data = index_data + 12 * 4;
+    let right_collision = collision_data + array_len(left_boxes) * 4;
+    let texture_data = right_collision + array_len(right_boxes) * 4;
+    let right_texture = texture_data + array_len(left_tex);
+    let size = right_texture + array_len(right_tex);
+    let mut image = alloc_array(size);
+    defer free(image);
+    // RNAS, then little-endian u32 header fields.
+    image[0] = 82; image[1] = 78; image[2] = 65; image[3] = 83;
+    put_u32(image, 4, 4);
+    put_u32(image, 8, size);
+    put_u32(image, 12, 2);
+    put_u32(image, 16, 3);
+    put_u32(image, 20, scene_table);
+    put_u32(image, 24, mesh_table);
+    put_u32(image, 28, payload);
+    put_u32(image, 32, index_data);
+    put_u32(image, 36, collision_data);
+    put_u32(image, 40, texture_data);
+    // Scene A covers meshes 0 and 1; B covers mesh 2.
+    put_u32(image, scene_table, 1);
+    put_u32(image, scene_table + 8, 2);
+    put_u32(image, scene_table + 16, collision_data);
+    put_u32(image, scene_table + 20, array_len(left_boxes) / 4);
+    put_u32(image, scene_table + 24, texture_data);
+    put_u32(image, scene_table + 28, 4);
+    put_u32(image, scene_table + 32, 2);
+    put_u32(image, row_b, 2);
+    put_u32(image, row_b + 4, 2);
+    put_u32(image, row_b + 8, 1);
+    put_u32(image, row_b + 16, right_collision);
+    put_u32(image, row_b + 20, array_len(right_boxes) / 4);
+    put_u32(image, row_b + 24, right_texture);
+    put_u32(image, row_b + 28, 1);
+    put_u32(image, row_b + 32, 1);
+    mesh_row(image, mesh_table, payload, array_len(left_mesh) / 8, index_data, 3);
+    mesh_row(image, mesh_table + 16, second_mesh, array_len(accent_mesh) / 8, index_data + 12, 6);
+    mesh_row(image, mesh_table + 32, third_mesh, array_len(right_mesh) / 8, index_data + 36, 3);
+    for (let mut i = 0; i < array_len(left_mesh); i = i + 1) { image[payload + i] = left_mesh[i]; }
+    for (let mut i = 0; i < array_len(accent_mesh); i = i + 1) { image[second_mesh + i] = accent_mesh[i]; }
+    for (let mut i = 0; i < array_len(right_mesh); i = i + 1) { image[third_mesh + i] = right_mesh[i]; }
+    for (let mut i = 0; i < 3; i = i + 1) {
+        put_u32(image, index_data + i * 4, triangle_indices[i]);
+        put_u32(image, index_data + 36 + i * 4, triangle_indices[i]);
+    }
+    for (let mut i = 0; i < 6; i = i + 1) { put_u32(image, index_data + 12 + i * 4, quad_indices[i]); }
+    for (let mut i = 0; i < array_len(left_boxes); i = i + 1) {
+        put_i32(image, collision_data + i * 4, left_boxes[i]);
+    }
+    for (let mut i = 0; i < array_len(right_boxes); i = i + 1) {
+        put_i32(image, right_collision + i * 4, right_boxes[i]);
+    }
+    for (let mut i = 0; i < array_len(left_tex); i = i + 1) { image[texture_data + i] = left_tex[i]; }
+    for (let mut i = 0; i < array_len(right_tex); i = i + 1) { image[right_texture + i] = right_tex[i]; }
+    let written = write_bytes("amber-scene.bin", image, size);
+}

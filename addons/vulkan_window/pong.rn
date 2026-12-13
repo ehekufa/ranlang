@@ -1,0 +1,104 @@
+import "bitmap_text.rnc";
+import "pong_logic.rnc";
+import "time";
+
+let pong_left_rgb = 6619391;
+let pong_right_rgb = 16758465;
+
+fn paddle_direction(up: i64, down: i64) -> i64 {
+    let a = vk_window_key_down(up);
+    let b = vk_window_key_down(down);
+    if (a == b) { return 0; }
+    if (a) { return -1; }
+    return 1;
+}
+
+fn draw_centered(font: i64, label: str, scratch: [i64], y: i64, scale: i64, rgba: i64) -> bool {
+    if (text_byte_len(label) > array_len(scratch)) { return false; }
+    let end = text_copy_bytes(scratch, 0, label);
+    let span = TextSpan { start: 0, end: end };
+    let box = vk_bitmap_measure(scratch, span, scale);
+    match box {
+        VkBitmapTextSize::Invalid => { return false; },
+        VkBitmapTextSize::Size(width, _) => {
+            return vk_bitmap_draw_tinted(font, scratch, span, (320 - width) / 2, y, scale, rgba);
+        },
+    }
+}
+
+fn draw_score(state: Pong, font: i64, scratch: [i64]) -> bool {
+    if (font == 0) { return true; }
+    scratch[0] = 48 + state.left_score;
+    scratch[1] = 45;
+    scratch[2] = 48 + state.right_score;
+    let left_color = pong_left_rgb * 256 + 255;
+    let right_color = pong_right_rgb * 256 + 255;
+    let left = TextSpan { start: 0, end: 1 };
+    let separator = TextSpan { start: 1, end: 2 };
+    let right = TextSpan { start: 2, end: 3 };
+    if (!vk_bitmap_draw_tinted(font, scratch, left, 142, 8, 2, left_color) ||
+        !vk_bitmap_draw(font, scratch, separator, 154, 8, 2) ||
+        !vk_bitmap_draw_tinted(font, scratch, right, 166, 8, 2, right_color)) { return false; }
+    if (state.left_score == 9 || state.right_score == 9) {
+        let mut winner = "ПОБЕДА СПРАВА";
+        let mut winner_color = right_color;
+        if (state.left_score == 9) { winner = "ПОБЕДА СЛЕВА"; winner_color = left_color; }
+        if (!vk_window_rect(70, 68, 180, 44, 2241341) ||
+            !draw_centered(font, winner, scratch, 75, 2, winner_color) ||
+            !draw_centered(font, "ПРОБЕЛ: ЗАНОВО", scratch, 97, 1, vk_tint_white)) { return false; }
+    }
+    return true;
+}
+
+fn draw_pong(state: Pong, ball: i64, font: i64, scratch: [i64], time_ms: i64) -> VkWindowFrame {
+    if (!vk_window_begin(1120288)) { return VkWindowFrame::Failed; }
+    for (let mut y = 0; y < 180; y = y + 12) {
+        vk_window_rect(159, y, 2, 5, 4937055);
+    }
+    vk_window_rect(10, state.left, 4, 32, pong_left_rgb);
+    vk_window_rect(306, state.right, 4, 32, pong_right_rgb);
+    if (ball == 0) { vk_window_rect(state.x, state.y, 4, 4, 16579836); }
+    else {
+        let tick = time_ms / 120;
+        let frame = tick - (tick / 4) * 4;
+        let row = frame / 2;
+        let cell = VkSpriteRegion { x: (frame - row * 2) * 16, y: row * 16, width: 16, height: 16 };
+        if (!vk_window_sprite_region(ball, cell, state.x, state.y, 4, 4)) { return VkWindowFrame::Failed; }
+    }
+    if (!draw_score(state, font, scratch)) { return VkWindowFrame::Failed; }
+    return vk_window_present();
+}
+
+fn main() {
+    if (!vk_window_open("Ran Pong — W/S, стрелки, пробел: заново, Esc: выход", 960, 540, 320, 180)) {
+        print("Could not open a Vulkan window");
+        return;
+    }
+    defer vk_window_close();
+    let mut ball = 0;
+    let mut font = 0;
+    if (vk_window_enable_sprites("sprite.vert.spv", "sprite.frag.spv")) {
+        ball = vk_window_load_texture("ball-atlas.png");
+        font = vk_window_load_texture("ui-font.png");
+    }
+    if (ball == 0) { print("Sprite unavailable; using a flat ball"); }
+    if (font == 0) { print("Font unavailable; playing without on-screen score"); }
+    let scratch = alloc_array(32);
+    defer free(scratch);
+    let mut state = pong_start();
+    let mut previous = now_ms();
+    while (vk_window_poll() && !vk_window_key_down(vk_key_escape)) {
+        if (vk_window_key_down(vk_key_space)) { state = pong_start(); }
+        let left = paddle_direction(vk_key_w, vk_key_s);
+        let right = paddle_direction(vk_key_up, vk_key_down);
+        let time = now_ms();
+        // Bound catch-up after a stall, e.g. during a window resize.
+        if (time - previous > 48) { previous = time - 48; }
+        while (time - previous >= 8) {
+            state = pong_step(state, left, right);
+            previous = previous + 8;
+        }
+        let frame = draw_pong(state, ball, font, scratch, time);
+        if (frame == VkWindowFrame::Failed) { print("Vulkan presentation failed"); break; }
+    }
+}

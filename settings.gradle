@@ -10,4 +10,14 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "RnH26NY"
-include(":app")
+if (providers.gradleProperty('ranAotLibs').isPresent()) {
+    include(':android-aot')
+}
+if (providers.gradleProperty('cloudlineLibs').isPresent()) {
+    include(':cloudline-android')
+    project(':cloudline-android').projectDir = file('games/cloudline/android')
+}
+if (providers.gradleProperty('pongLibs').isPresent()) {
+    include(':pong-android')
+    project(':pong-android').projectDir = file('games/pong/android')
+}

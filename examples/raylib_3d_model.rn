@@ -1,0 +1,33 @@
+import "std:raylib";
+
+fn main() {
+    if !ray_open(800, 600, "3D Model Example", 60) {
+        return;
+    }
+    defer ray_close();
+    
+    // Load a glTF model (create a simple cube.glb file to test)
+    let model = ray_load_model("cube.glb");
+    if model == 0 {
+        print("Failed to load model");
+        return;
+    }
+    defer ray_drop_model(model);
+    
+    // Configure camera
+    ray_camera_position(0, 2000, 4000);
+    ray_camera_target(0, 0, 0);
+    ray_camera_up(0, 1000, 0);
+    ray_camera_fovy(45000);
+    
+    // Enter 3D mode
+    ray_begin_3d(true);
+    defer ray_end_3d();
+    
+    // Render loop
+    while !ray_should_close() {
+        ray_begin(33554431);  // Dark blue background
+        ray_draw_model(model, 0, 0, 0);
+        ray_end();
+    }
+}

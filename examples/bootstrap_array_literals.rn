@@ -1,0 +1,30 @@
+enum Envelope { Empty, Data([i64]), }
+struct Buffer { items: [i64], }
+
+fn sum(items: [i64]) -> i64 { return items[0] + items[1]; }
+
+fn main() {
+    let mut buffer = Buffer { items: [1, 2] };
+    let old = buffer;
+    buffer = Buffer { items: [3, 4] };
+    buffer.items = [5, 6];
+    print(old.items[0]);
+    print(sum(buffer.items));
+
+    let value = match true {
+        true => sum([10, 20]),
+        false => sum([0, 0]),
+    };
+    print(value);
+    let message = Envelope::Data([40, 2]);
+    match message {
+        Envelope::Data(items) => print(sum(items));
+        Envelope::Empty => print(0);
+    }
+
+    let empty = [];
+    print(array_len(empty));
+    for (let mut i = 0; i < 2; i = i + 1) {
+        defer print(sum([i, 1]));
+    }
+}

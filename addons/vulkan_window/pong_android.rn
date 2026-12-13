@@ -1,0 +1,40 @@
+import "pong_logic.rnc";
+
+unsafe extern "C" {
+    fn pong_host_read(index: i64) -> i64;
+    fn pong_host_write(left: i64, right: i64, x: i64, y: i64, motion: i64, score: i64) -> i64;
+}
+
+fn main() {
+    let mut state = pong_start();
+    let reset = unsafe { pong_host_read(0) };
+    if (reset == 0) {
+        state.left = unsafe { pong_host_read(1) };
+        state.right = unsafe { pong_host_read(2) };
+        state.x = unsafe { pong_host_read(3) };
+        state.y = unsafe { pong_host_read(4) };
+        let motion = unsafe { pong_host_read(5) };
+        state.dx = (motion / 2) * 4 - 2;
+        state.dy = (motion - (motion / 2) * 2) * 2 - 1;
+        let score = unsafe { pong_host_read(6) };
+        state.left_score = score / 10;
+        state.right_score = score - state.left_score * 10;
+        let target = unsafe { pong_host_read(7) };
+        let steps = unsafe { pong_host_read(8) };
+        let phase = unsafe { pong_host_read(9) };
+        for (let mut i = 0; i < steps; i = i + 1) {
+            let mut left = 0;
+            if (target >= 0 && target < state.left + 15) { left = -1; }
+            if (target > state.left + 17) { left = 1; }
+            // The opponent moves every other tick, so a player can beat it.
+            let mut right = 0;
+            if ((phase + i) - ((phase + i) / 2) * 2 == 0) {
+                if (state.y < state.right + 12) { right = -1; }
+                if (state.y > state.right + 18) { right = 1; }
+            }
+            state = pong_step(state, left, right);
+        }
+    }
+    let motion = ((state.dx + 2) / 4) * 2 + (state.dy + 1) / 2;
+    let ignored = unsafe { pong_host_write(state.left, state.right, state.x, state.y, motion, state.left_score * 10 + state.right_score) };
+}

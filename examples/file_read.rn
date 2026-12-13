@@ -1,0 +1,12 @@
+import "std:file";
+
+fn main() {
+    let buffer = alloc_array(4096);
+    defer free(buffer);
+    match read_file_into("notes.txt", buffer) {
+        FileRead::Read(size) => { print("Bytes read:"); print(size); },
+        FileRead::NotFound => { print("No notes.txt yet"); },
+        FileRead::TooLarge => { print("notes.txt is too large for my buffer"); },
+        _ => { print("Could not read notes.txt"); },
+    }
+}

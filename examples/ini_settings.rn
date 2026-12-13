@@ -1,0 +1,53 @@
+import "std:file";
+import "std:ini";
+
+fn show_server_port(handle: i64) {
+    let line = alloc_array(1024);
+    defer free(line);
+    let labels = alloc_array(10);
+    defer free(labels);
+    let split = text_copy_bytes(labels, 0, "server");
+    let end = text_copy_bytes(labels, split, "port");
+    let server = TextSpan { start: 0, end: split };
+    let port = TextSpan { start: split, end: end };
+    let mut in_server = false;
+    let mut number = 1;
+    while (true) {
+        match read_line_into(handle, line) {
+            LineRead::End => { return; },
+            LineRead::Line(size) => {
+                let parsed = ini_parse_line(line, TextSpan { start: 0, end: size });
+                match parsed {
+                    IniLine::Skip => {},
+                    IniLine::Section(start, stop) => {
+                        in_server = text_equal(line, TextSpan { start: start, end: stop }, labels, server);
+                    },
+                    IniLine::Entry(key_start, key_end, value_start, value_end) => {
+                        let key = TextSpan { start: key_start, end: key_end };
+                        if (in_server && text_equal(line, key, labels, port)) {
+                            let value = text_parse_i64(line, TextSpan { start: value_start, end: value_end });
+                            match value {
+                                TextInteger::Parsed(n) => { print(n); },
+                                _ => { print("Expected an integer port"); },
+                            }
+                        }
+                    },
+                    IniLine::Invalid => { print("Invalid INI at line:"); print(number); return; },
+                }
+            },
+            LineRead::TooLong => { print("INI line exceeds 1024 bytes"); return; },
+            _ => { print("Could not read settings.ini"); return; },
+        }
+        number = number + 1;
+    }
+}
+
+fn main() {
+    match open_line_file("settings.ini") {
+        LineOpen::Opened(handle) => {
+            defer close_line_file(handle);
+            show_server_port(handle);
+        },
+        _ => { print("Could not open settings.ini"); },
+    }
+}

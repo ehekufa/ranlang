@@ -1,0 +1,19 @@
+// Exercise the Ran expression parser through both struct and match syntax.
+struct Limits { low: i64, high: i64, }
+struct Config { limits: Limits, enabled: bool, }
+enum Reading { Sample(i64, i64), Missing, }
+
+fn main() {
+    let config = Config { limits: Limits { low: -2, high: 8 }, enabled: true, };
+    let reading = Reading::Sample(4, 10);
+    let score = match reading {
+        Reading::Sample(n, _) => match n { -1 | -2 => config.limits.low, _ => n },
+        Reading::Missing => 0,
+    };
+    match score {
+        -2 | -1 => { print("low"); }
+        _ => { print(score + config.limits.high); }
+    }
+    print(match config.enabled { true => "on", false => "off", });
+    print(match "ёж" { "ёж" => true, _ => false, });
+}

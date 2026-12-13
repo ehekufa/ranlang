@@ -1,0 +1,29 @@
+import "std:path";
+
+fn main() {
+    let parts = alloc_array(64);
+    defer free(parts);
+    let split = match text_append(parts, 0, "logs") {
+        TextAppend::Appended(size) => size,
+        _ => -1,
+    };
+    let end = match text_append(parts, split, "server.log") {
+        TextAppend::Appended(size) => size,
+        _ => -1,
+    };
+    let path = alloc_array(64);
+    defer free(path);
+    let parent = TextSpan { start: 0, end: split };
+    let child = TextSpan { start: split, end: end };
+    match path_join_into(path, parts, parent, parts, child, false) {
+        PathJoin::Joined(size) => {
+            let whole = TextSpan { start: 0, end: size };
+            let name = path_name(path, whole, false);
+            let ext = path_extension(path, whole, false);
+            print(size);                  // 15 bytes: logs/server.log
+            print(name.end - name.start); // 10 bytes: server.log
+            print(ext.end - ext.start);   // 3 bytes: log
+        },
+        _ => { print("Could not join the path"); },
+    }
+}

@@ -1,0 +1,7 @@
+amber table = [21, 42];
+
+fn main() {
+    for value in table {
+        print(value);
+    }
+}

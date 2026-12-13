@@ -1,0 +1,137 @@
+// Stage 1 declaration and block syntax. See src/stage1_declarations.rs for records.
+let source = [0];
+let mut records = [0];
+
+fn write_entry(at: i64, kind: i64, data: i64) {
+    records[1 + at * 2] = kind;
+    records[2 + at * 2] = data;
+}
+
+fn name_token(kind: i64) -> bool {
+    return (kind >= 1 && kind <= 6) || kind == 19;
+}
+
+fn type_end(at: i64) -> i64 {
+    let is_name = name_token(source[at]);
+    if (is_name) { return at + 1; }
+    if (source[at] == 9) { // [i64]
+        if (source[at + 1] == 6 && source[at + 2] == 10) { return at + 3; }
+    }
+    return -1;
+}
+
+fn function_header(start: i64) -> i64 {
+    // The caller already consumed the fn, its name, and '(' syntactically.
+    let mut at = start + 3;
+    while (source[at] != 8) {
+        let is_name = name_token(source[at]);
+        if (!is_name) { return -1; }
+        if (source[at + 1] != 13) { return -1; } // colon
+        let end = type_end(at + 2);
+        if (end < 0) { return -1; }
+        write_entry(at, 2, end);
+        at = end;
+        if (source[at] == 14) { // comma; trailing comma is allowed
+            at = at + 1;
+        } else if (source[at] != 8) {
+            return -1;
+        }
+    }
+    at = at + 1;
+    if (source[at] == 16 && source[at + 1] == 17) { // -> Type
+        let end = type_end(at + 2);
+        if (end < 0) { return -1; }
+        at = end;
+    }
+    if (source[at] != 11) { return -1; }
+    write_entry(start, 1, at);
+    return at;
+}
+
+fn binding_header(start: i64) {
+    let mut name = start + 1;
+    if (source[name] == 5) { name = name + 1; } // mut
+    let is_name = name_token(source[name]);
+    if (is_name && source[name + 1] == 15) {
+        write_entry(start, 4, name);
+    }
+}
+
+fn enum_payload(open: i64) -> i64 {
+    let mut at = open + 1;
+    while (source[at] != 8) {
+        let end = type_end(at);
+        if (end < 0) { return -1; }
+        write_entry(at, 8, end);
+        at = end;
+        if (source[at] == 14) { at = at + 1; }
+        else if (source[at] != 8) { return -1; }
+    }
+    return at + 1;
+}
+
+fn type_body(open: i64, is_enum: bool) -> i64 {
+    let mut at = open + 1;
+    while (source[at] != 12) {
+        let is_name = name_token(source[at]);
+        if (!is_name) { return -1; }
+        let name = at;
+        at = at + 1;
+        if (is_enum) {
+            if (source[at] == 7) {
+                at = enum_payload(at);
+                if (at < 0) { return -1; }
+            }
+            write_entry(name, 7, at);
+        } else {
+            if (source[at] != 13) { return -1; }
+            at = type_end(at + 1);
+            if (at < 0) { return -1; }
+            write_entry(name, 6, at);
+        }
+        if (source[at] == 14) { at = at + 1; }
+        else if (source[at] != 12) { return -1; }
+    }
+    write_entry(open, 3, at);
+    return at + 1;
+}
+
+fn main() {
+    records[0] = 0; // Malformed input: let the original parser diagnose it.
+    let mut at = 0;
+    let mut block = -1;
+    while (source[at] != 0) {
+        let kind = source[at];
+        if (kind == 11) { // {
+            // Use the open-brace entries as a stack without allocating another array.
+            records[2 + at * 2] = block;
+            block = at;
+        } else if (kind == 12) { // }
+            if (block < 0) { return; }
+            let parent = records[2 + block * 2];
+            write_entry(block, 3, at);
+            block = parent;
+        } else if (kind == 2 && block < 0 && source[at + 2] == 7) {
+            let is_name = name_token(source[at + 1]);
+            if (is_name) {
+                let body = function_header(at);
+                if (body < 0) { return; }
+                at = body;
+                continue;
+            }
+        } else if ((kind == 3 || kind == 19) && block < 0 && source[at + 2] == 11) {
+            let is_name = name_token(source[at + 1]);
+            if (is_name) {
+                let end = type_body(at + 2, kind == 3);
+                if (end < 0) { return; }
+                if (kind == 3) { write_entry(at, 5, at + 1); }
+                at = end;
+                continue;
+            }
+        } else if (kind == 4) {
+            binding_header(at);
+        }
+        at = at + 1;
+    }
+    if (block < 0) { records[0] = 1; }
+}

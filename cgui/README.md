@@ -23,7 +23,8 @@ cgui_widget_destroy(window);
 cmake -S test -B build/test
 cmake --build build/test
 ctest --test-dir build/test --output-on-failure
-cargo run -- build test/RnH26NY.rn -o build/rnh26ny-test
+./singularity bootstrap
+./singularity build test/RnH26NY.rn -o build/rnh26ny-test
 ```
 
 cgui core собирается как библиотека для Linux, Windows, macOS, Android и iOS. `cgui_system_theme()` определяет светлую/тёмную тему: Windows читает настройки пользователя из реестра, macOS — системную настройку через CoreFoundation, Linux/Unix — `gsettings` с fallback на `GTK_THEME`, `QT_STYLE_OVERRIDE` и `COLORFGBG`. `cgui_widget_create` использует соответствующую базовую палитру; неизвестная тема сохраняет прежний тёмный default. Host может задать явный режим через `cgui_set_system_theme_override`. На Android host получает `Configuration.UI_MODE_NIGHT_*` и передаёт его через JNI.

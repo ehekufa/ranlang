@@ -1,0 +1,97 @@
+import "vulkan_window.rnc";
+import "std:text";
+
+enum VkBitmapTextSize { Size(i64, i64), Invalid }
+
+// Atlas order: ASCII space through '~', then А..я, then Ё and ё.
+// Nonnegative values are atlas indices; -2 is LF and -1 is invalid.
+// The caller supplies an index inside an already validated TextSpan.
+fn vk_bitmap_glyph(bytes: [i64], i: i64, end: i64) -> i64 {
+    let first = bytes[i];
+    if (first == 10) { return -2; }
+    if (first >= 32 && first <= 126) { return first - 32; }
+    // All supported non-ASCII scalars have canonical two-byte encodings.
+    if ((first != 208 && first != 209) || i + 1 >= end) { return -1; }
+    let second = bytes[i + 1];
+    if (second < 128 || second > 191) { return -1; }
+    let code = (first - 192) * 64 + second - 128;
+    if (code >= 1040 && code <= 1103) { return 95 + code - 1040; }
+    if (code == 1025) { return 159; }
+    if (code == 1105) { return 160; }
+    return -1;
+}
+
+// LF starts a new line. Width includes the advance after the final glyph.
+fn vk_bitmap_measure(bytes: [i64], span: TextSpan, scale: i64) -> VkBitmapTextSize {
+    if (scale < 1 || scale > 32 || !text_span_valid(bytes, span) || span.end - span.start > 1024) {
+        return VkBitmapTextSize::Invalid;
+    }
+    if (span.start == span.end) { return VkBitmapTextSize::Size(0, 0); }
+    let mut columns = 0;
+    let mut widest = 0;
+    let mut lines = 1;
+    let mut i = span.start;
+    while (i < span.end) {
+        let index = vk_bitmap_glyph(bytes, i, span.end);
+        if (index == -1) { return VkBitmapTextSize::Invalid; }
+        if (index == -2) {
+            columns = 0;
+            lines = lines + 1;
+        } else {
+            columns = columns + 1;
+            if (columns > widest) { widest = columns; }
+        }
+        if (bytes[i] >= 128) { i = i + 2; } else { i = i + 1; }
+    }
+    return VkBitmapTextSize::Size(widest * 6 * scale, lines * 8 * scale);
+}
+
+// Validate the label before drawing. A full frame queue can still stop a
+// valid label part-way through; the caller should treat false as a draw error.
+fn vk_bitmap_draw(font: i64, bytes: [i64], span: TextSpan, x: i64, y: i64, scale: i64) -> bool {
+    return vk_bitmap_draw_tinted(font, bytes, span, x, y, scale, vk_tint_white);
+}
+
+fn vk_bitmap_draw_tinted(font: i64, bytes: [i64], span: TextSpan, x: i64, y: i64, scale: i64, rgba: i64) -> bool {
+    if (rgba < 0 || rgba > vk_tint_white) { return false; }
+    if (font <= 0 || x < -1073741824 || x > 1073741824 || y < -1073741824 || y > 1073741824) { return false; }
+    let size = vk_bitmap_measure(bytes, span, scale);
+    match size {
+        VkBitmapTextSize::Invalid => { return false; },
+        VkBitmapTextSize::Size(_, _) => {},
+    }
+    let advance = 6 * scale;
+    let line_height = 8 * scale;
+    let mut pen_x = x;
+    let mut pen_y = y;
+    let mut i = span.start;
+    while (i < span.end) {
+        let index = vk_bitmap_glyph(bytes, i, span.end);
+        if (index == -2) {
+            pen_x = x;
+            pen_y = pen_y + line_height;
+        } else {
+            if (index > 0) {
+                let row = index / 16;
+                let cell = VkSpriteRegion { x: (index - row * 16) * 6, y: row * 8, width: 6, height: 8 };
+                if (!vk_window_sprite_region_tinted(font, cell, pen_x, pen_y, advance, line_height, rgba)) { return false; }
+            }
+            pen_x = pen_x + advance;
+        }
+        if (bytes[i] >= 128) { i = i + 2; } else { i = i + 1; }
+    }
+    return true;
+}
+
+// Use caller-owned scratch space so labels require no per-frame allocation.
+fn vk_bitmap_label(font: i64, label: str, scratch: [i64], x: i64, y: i64, scale: i64) -> bool {
+    return vk_bitmap_label_tinted(font, label, scratch, x, y, scale, vk_tint_white);
+}
+
+fn vk_bitmap_label_tinted(font: i64, label: str, scratch: [i64], x: i64, y: i64, scale: i64, rgba: i64) -> bool {
+    let length = text_byte_len(label);
+    if (length > 1024 || length > array_len(scratch)) { return false; }
+    let end = text_copy_bytes(scratch, 0, label);
+    let span = TextSpan { start: 0, end: end };
+    return vk_bitmap_draw_tinted(font, scratch, span, x, y, scale, rgba);
+}

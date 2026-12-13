@@ -1,0 +1,45 @@
+// The game uses a 320x180 logical canvas; movement is one 8 ms simulation step.
+class Pong {
+    left: i64, right: i64, x: i64, y: i64, dx: i64, dy: i64,
+    left_score: i64, right_score: i64,
+}
+
+fn pong_start() -> Pong {
+    return Pong { left: 74, right: 74, x: 158, y: 88, dx: 2, dy: 1, left_score: 0, right_score: 0 };
+}
+
+fn pong_paddle(y: i64, direction: i64) -> i64 {
+    let next = y + direction * 2;
+    if (next < 0) { return 0; }
+    if (next > 148) { return 148; }
+    return next;
+}
+
+fn pong_step(state: Pong, left: i64, right: i64) -> Pong {
+    if (state.left_score == 9 || state.right_score == 9) { return state; }
+    let mut next = state;
+    next.left = pong_paddle(next.left, left);
+    next.right = pong_paddle(next.right, right);
+    next.x = state.x + state.dx;
+    next.y = state.y + state.dy;
+    if (next.y < 0) { next.y = 0; next.dy = 1; }
+    if (next.y > 176) { next.y = 176; next.dy = -1; }
+
+    if (state.dx < 0 && state.x >= 14 && next.x <= 14 && next.y < next.left + 32 && next.y + 4 > next.left) {
+        next.x = 14;
+        next.dx = 2;
+    }
+    if (state.dx > 0 && state.x + 4 <= 306 && next.x + 4 >= 306 && next.y < next.right + 32 && next.y + 4 > next.right) {
+        next.x = 302;
+        next.dx = -2;
+    }
+    if (next.x <= -4 || next.x >= 320) {
+        if (next.x <= -4) { next.right_score = next.right_score + 1; }
+        else { next.left_score = next.left_score + 1; }
+        next.x = 158;
+        next.y = 88;
+        next.dx = -next.dx;
+        next.dy = -next.dy;
+    }
+    return next;
+}

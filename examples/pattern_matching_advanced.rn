@@ -1,0 +1,84 @@
+// Pattern Matching с Enums
+
+// Определяем enum с данными
+enum Shape {
+    Circle(f64),
+    Rectangle(f64, f64),
+    Triangle(f64, f64, f64)
+}
+
+// Функция вычисления площади с pattern matching
+fn area(shape: Shape) -> f64 {
+    match shape {
+        Circle(radius) => 3.14159 * radius * radius,
+        Rectangle(width, height) => width * height,
+        Triangle(a, b, c) => {
+            // Формула Герона
+            let s = (a + b + c) / 2.0;
+            let area_squared = s * (s - a) * (s - b) * (s - c);
+            sqrt(area_squared)
+        }
+    }
+}
+
+// Создание фигур
+let circle = Circle(5.0);
+let rect = Rectangle(10.0, 20.0);
+let triangle = Triangle(3.0, 4.0, 5.0);
+
+// Использование
+print("Площадь круга: " ++ to_string(area(circle)));
+print("Площадь прямоугольника: " ++ to_string(area(rect)));
+print("Площадь треугольника: " ++ to_string(area(triangle)));
+
+// Пример 2: Result type с pattern matching
+enum Result<T, E> {
+    Ok(T),
+    Err(E)
+}
+
+fn divide(a: f64, b: f64) -> Result<f64, str> {
+    if b == 0.0 {
+        return Err("Деление на ноль!");
+    }
+    return Ok(a / b);
+}
+
+fn handle_result(result: Result<f64, str>) {
+    match result {
+        Ok(value) => print("Результат: " ++ to_string(value)),
+        Err(error) => print("Ошибка: " ++ error)
+    }
+}
+
+let result1 = divide(10.0, 2.0);
+let result2 = divide(10.0, 0.0);
+
+handle_result(result1);  // Результат: 5
+handle_result(result2);  // Ошибка: Деление на ноль!
+
+// Пример 3: Option type
+enum Option<T> {
+    Some(T),
+    None
+}
+
+fn find_user(id: i64) -> Option<str> {
+    if id == 1 {
+        return Some("Alice");
+    } else if id == 2 {
+        return Some("Bob");
+    }
+    return None;
+}
+
+fn print_user(id: i64) {
+    match find_user(id) {
+        Some(name) => print("Пользователь: " ++ name),
+        None => print("Пользователь не найден")
+    }
+}
+
+print_user(1);  // Пользователь: Alice
+print_user(2);  // Пользователь: Bob
+print_user(3);  // Пользователь не найден

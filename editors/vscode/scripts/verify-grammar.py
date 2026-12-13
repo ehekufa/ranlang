@@ -160,7 +160,7 @@ def main() -> int:
     assert (EXT_DIR / pkg["icon"]).is_file(), f"Missing icon file: {pkg['icon']}"
     contributes = pkg["contributes"]
     languages = contributes["languages"]
-    assert any(lang["id"] == "ran" and ".rn" in lang["extensions"] and ".rh" in lang["extensions"] for lang in languages)
+    assert any(lang["id"] == "ran" and ".rn" in lang["extensions"] and {".rh", ".rnc"} <= set(lang["extensions"]) for lang in languages)
     for lang in languages:
         assert (EXT_DIR / lang["configuration"]).is_file(), f"Missing config: {lang['configuration']}"
     for gram in contributes["grammars"]:
@@ -227,6 +227,7 @@ def main() -> int:
         + list((REPO_ROOT / "examples").glob("*.rn"))
         + list((REPO_ROOT / "test").glob("*.rn"))
         + list((REPO_ROOT / "include").glob("*.rh"))
+        + list((REPO_ROOT / "examples").rglob("*.rnc"))
     )
     assert sample_files, "No .rn/.rh files found to test grammar against"
 
@@ -266,6 +267,9 @@ def main() -> int:
         ("entity.name.function.ran", "fib"),
         ("storage.type.struct.ran", "struct"),
         ("entity.name.type.struct.ran", "Box2"),
+        ("storage.type.class.ran", "class"),
+        ("entity.name.type.class.ran", "Vec2"),
+        ("entity.name.function.ran", "length_squared"),
         ("storage.type.enum.ran", "enum"),
         ("entity.name.type.enum.ran", "Dir"),
         ("constant.other.enum.ran", "North"),

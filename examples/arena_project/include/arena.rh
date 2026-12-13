@@ -1,0 +1,63 @@
+// Explicit i64 bump arena over caller-owned zeroed array storage.
+// The first two words store generation and size; the remainder holds data.
+enum ArenaResult { Allocated(i64, i64, i64), NoSpace, Invalid }
+enum ArenaValue { Value(i64), Invalid }
+
+fn arena_init(storage: [i64]) -> bool {
+    if (array_len(storage) < 2) { return false; }
+    if (storage[0] != 0) { return false; }
+    let mut words = storage;
+    words[0] = 1;
+    words[1] = 0;
+    return true;
+}
+
+fn arena_reset(storage: [i64]) -> bool {
+    if (array_len(storage) < 2) { return false; }
+    let epoch = storage[0];
+    if (epoch <= 0 || epoch == 9223372036854775807) { return false; }
+    let mut words = storage;
+    words[0] = epoch + 1;
+    words[1] = 0;
+    return true;
+}
+
+fn arena_alloc(storage: [i64], count: i64) -> ArenaResult {
+    let capacity = array_len(storage) - 2;
+    if (capacity < 0 || count <= 0) { return ArenaResult::Invalid; }
+    let epoch = storage[0];
+    let used = storage[1];
+    if (epoch <= 0 || used < 0 || used > capacity) { return ArenaResult::Invalid; }
+    if (count > capacity - used) { return ArenaResult::NoSpace; }
+    let mut words = storage;
+    let end = used + count;
+    for (let mut i = used; i < end; i = i + 1) { words[2 + i] = 0; }
+    words[1] = end;
+    return ArenaResult::Allocated(used, count, epoch);
+}
+
+fn arena_index(storage: [i64], start: i64, count: i64, epoch: i64, index: i64) -> i64 {
+    let capacity = array_len(storage) - 2;
+    if (capacity < 0 || epoch <= 0 || start < 0 || count <= 0 || index < 0 || index >= count) {
+        return -1;
+    }
+    let used = storage[1];
+    if (epoch != storage[0] || used < 0 || used > capacity || start > used || count > used - start) {
+        return -1;
+    }
+    return 2 + start + index;
+}
+
+fn arena_read(storage: [i64], start: i64, count: i64, epoch: i64, index: i64) -> ArenaValue {
+    let slot = arena_index(storage, start, count, epoch, index);
+    if (slot < 0) { return ArenaValue::Invalid; }
+    return ArenaValue::Value(storage[slot]);
+}
+
+fn arena_write(storage: [i64], start: i64, count: i64, epoch: i64, index: i64, value: i64) -> bool {
+    let slot = arena_index(storage, start, count, epoch, index);
+    if (slot < 0) { return false; }
+    let mut words = storage;
+    words[slot] = value;
+    return true;
+}

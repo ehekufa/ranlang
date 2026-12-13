@@ -1,0 +1,7 @@
+// Output from the compiled Android program, not from a bundled interpreter.
+fn main() {
+    let numbers = [19, 23];
+    print("Singularity Android AOT");
+    print(numbers[0] + numbers[1]);
+    print("Привет, Android!");
+}

@@ -1,0 +1,68 @@
+// Lexical path helpers. These functions do not access the filesystem.
+import "text.rnc";
+
+enum PathJoin { Joined(i64), NoSpace, InvalidPath }
+
+fn path_separator(byte: i64, windows: bool) -> bool {
+    return byte == 47 || (windows && byte == 92);
+}
+
+fn path_drive_prefix(buffer: [i64], span: TextSpan, windows: bool) -> bool {
+    if (!windows || span.end - span.start < 2) { return false; }
+    let letter = buffer[span.start];
+    return buffer[span.start + 1] == 58 && ((letter >= 65 && letter <= 90) || (letter >= 97 && letter <= 122));
+}
+
+fn path_name(buffer: [i64], span: TextSpan, windows: bool) -> TextSpan {
+    if (!text_span_valid(buffer, span)) { return TextSpan { start: -1, end: -1 }; }
+    let mut first = span.start;
+    if (path_drive_prefix(buffer, span, windows)) { first = first + 2; }
+    let mut end = span.end;
+    while (end > first && path_separator(buffer[end - 1], windows)) { end = end - 1; }
+    let mut start = end;
+    while (start > first && !path_separator(buffer[start - 1], windows)) { start = start - 1; }
+    return TextSpan { start: start, end: end };
+}
+
+// Extension excludes the dot. A leading dot alone does not start an extension.
+fn path_extension(buffer: [i64], span: TextSpan, windows: bool) -> TextSpan {
+    let name = path_name(buffer, span, windows);
+    if (name.start < 0) { return name; }
+    let mut i = name.end - 1;
+    while (i > name.start) {
+        if (buffer[i] == 46) { return TextSpan { start: i + 1, end: name.end }; }
+        i = i - 1;
+    }
+    return TextSpan { start: name.end, end: name.end };
+}
+
+fn path_valid_bytes(buffer: [i64], span: TextSpan) -> bool {
+    if (!text_span_valid(buffer, span)) { return false; }
+    for (let mut i = span.start; i < span.end; i = i + 1) {
+        if (buffer[i] < 1 || buffer[i] > 255) { return false; }
+    }
+    return true;
+}
+
+// Write two fragments to a separate output buffer. The right side must be relative.
+fn path_join_into(output: [i64], left: [i64], a: TextSpan, right: [i64], b: TextSpan, windows: bool) -> PathJoin {
+    if (!path_valid_bytes(left, a) || !path_valid_bytes(right, b)) { return PathJoin::InvalidPath; }
+    let lhs = a.end - a.start;
+    let rhs = b.end - b.start;
+    if (rhs > 0 && (path_separator(right[b.start], windows) || path_drive_prefix(right, b, windows))) {
+        return PathJoin::InvalidPath;
+    }
+    let mut extra = 0;
+    if (lhs > 0 && rhs > 0 && !path_separator(left[a.end - 1], windows)) {
+        if (!(lhs == 2 && path_drive_prefix(left, a, windows))) { extra = 1; }
+    }
+    let size = lhs + extra + rhs;
+    if (size > array_len(output)) { return PathJoin::NoSpace; }
+    for (let mut i = 0; i < lhs; i = i + 1) { output[i] = left[a.start + i]; }
+    if (extra == 1) {
+        if (windows) { output[lhs] = 92; }
+        else { output[lhs] = 47; }
+    }
+    for (let mut i = 0; i < rhs; i = i + 1) { output[lhs + extra + i] = right[b.start + i]; }
+    return PathJoin::Joined(size);
+}

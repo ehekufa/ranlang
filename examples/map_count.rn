@@ -1,0 +1,21 @@
+import "std:map";
+
+fn main() {
+    let counts = alloc_array(3 * 8); // eight distinct keys
+    defer free(counts);
+    let values = [0, -4, 0, 12, -4, 0];
+    for key in values {
+        let count = match map_get(counts, key) {
+            MapGet::Value(n) => n,
+            _ => 0,
+        };
+        match map_put(counts, key, count + 1) {
+            MapPut::Inserted | MapPut::Updated => {},
+            _ => { print("Too many distinct keys"); return; },
+        }
+    }
+    match map_get(counts, 0) {
+        MapGet::Value(n) => { print(n); }, // 3
+        _ => { print("No zeroes"); },
+    }
+}

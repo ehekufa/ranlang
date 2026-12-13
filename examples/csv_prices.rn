@@ -1,0 +1,51 @@
+import "std:csv";
+import "std:file";
+
+fn show_price(row: [i64], size: i64, field: [i64]) -> bool {
+    let first = csv_read_field(row, TextSpan { start: 0, end: size }, field);
+    let next = match first { CsvField::Field(length, cursor) => cursor, _ => -1 };
+    if (next < 0) { return false; }
+    let second = csv_read_field(row, TextSpan { start: next, end: size }, field);
+    match second {
+        CsvField::Field(length, cursor) => {
+            if (cursor != -1) { return false; }
+            let price = text_parse_i64(field, TextSpan { start: 0, end: length });
+            match price {
+                TextInteger::Parsed(value) => { print(value); return true; },
+                _ => { return false; },
+            }
+        },
+        _ => { return false; },
+    }
+    return false;
+}
+
+fn show_prices(handle: i64) {
+    let row = alloc_array(1024);
+    defer free(row);
+    let field = alloc_array(1024);
+    defer free(field);
+    let mut number = 1;
+    while (true) {
+        match read_line_into(handle, row) {
+            LineRead::End => { return; },
+            LineRead::Line(size) => {
+                if (!show_price(row, size, field)) {
+                    print("Expected name,integer price on line:"); print(number); return;
+                }
+            },
+            _ => { print("Could not read CSV row into the 1024-byte buffer"); return; },
+        }
+        number = number + 1;
+    }
+}
+
+fn main() {
+    match open_line_file("prices.csv") {
+        LineOpen::Opened(handle) => {
+            defer close_line_file(handle);
+            show_prices(handle);
+        },
+        _ => { print("Could not open prices.csv"); },
+    }
+}

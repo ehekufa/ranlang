@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.application'
+}
+
+layout.buildDirectory.set(file(providers.gradleProperty("ranAotBuildDir").get()))
+
+android {
+    namespace 'dev.ran.aot'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.ran.aot'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    sourceSets.main.jniLibs.srcDir file(providers.gradleProperty('ranAotLibs').get())
+    packaging {
+        jniLibs {
+            // A child process needs a real executable file in nativeLibraryDir.
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/libran_program.so']
+        }
+    }
+}

@@ -1,0 +1,27 @@
+// Optional native bridge: link rnua.c and LuaJIT alongside your Ran program.
+unsafe extern "C" {
+    fn rn_rnua_run_file(path: *const u8) -> i64;
+    fn rn_rnua_run_text(source: *const u8) -> i64;
+}
+
+enum RnuaResult { Done, InvalidPath, NoMemory, JitUnavailable, InitError, LoadError, ScriptError }
+
+fn rnua_status_result(status: i64) -> RnuaResult {
+    return match status {
+        0 => RnuaResult::Done,
+        1 => RnuaResult::InvalidPath,
+        2 => RnuaResult::NoMemory,
+        3 => RnuaResult::JitUnavailable,
+        4 => RnuaResult::InitError,
+        5 => RnuaResult::LoadError,
+        _ => RnuaResult::ScriptError,
+    };
+}
+
+fn rnua_run_file(path: str) -> RnuaResult {
+    return rnua_status_result(unsafe { rn_rnua_run_file(path) });
+}
+
+fn rnua_run_text(source: str) -> RnuaResult {
+    return rnua_status_result(unsafe { rn_rnua_run_text(source) });
+}

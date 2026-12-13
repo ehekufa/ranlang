@@ -1,0 +1,136 @@
+import "bitmap_text.rnc";
+import "pong_logic.rnc";
+
+fn check_pong() -> bool {
+    let initial = pong_start();
+    let mut state = initial;
+    for (let mut i = 0; i < 100; i = i + 1) { state = pong_step(state, 0, 0); }
+    if (state.left_score != 1 || state.right_score != 0 || state.dx != -2) { return false; }
+    state = initial;
+    state.x = 15;
+    state.y = 90;
+    state.dx = -2;
+    let bounced = pong_step(state, 0, 0);
+    return bounced.dx == 2 && bounced.x == 14 && bounced.right_score == 0;
+}
+
+fn check_font_layout() -> bool {
+    let bytes = [0, 65, 32, 208, 175, 10, 208, 129, 209, 145, 0];
+    let span = TextSpan { start: 1, end: 10 };
+    let box = vk_bitmap_measure(bytes, span, 2);
+    match box {
+        VkBitmapTextSize::Size(width, height) => { if (width != 36 || height != 32) { return false; } },
+        VkBitmapTextSize::Invalid => { return false; },
+    }
+    let bad = TextSpan { start: 0, end: 11 };
+    let invalid = vk_bitmap_measure(bytes, bad, 1);
+    match invalid {
+        VkBitmapTextSize::Size(_, _) => { return false; },
+        VkBitmapTextSize::Invalid => {},
+    }
+    // A valid pair outside the span must not complete a truncated letter.
+    let split = TextSpan { start: 1, end: 4 };
+    let truncated = vk_bitmap_measure(bytes, split, 1);
+    match truncated {
+        VkBitmapTextSize::Size(_, _) => { return false; },
+        VkBitmapTextSize::Invalid => {},
+    }
+    let no_chars = TextSpan { start: 1, end: 1 };
+    let empty = vk_bitmap_measure(bytes, no_chars, 1);
+    match empty {
+        VkBitmapTextSize::Size(width, height) => { return width == 0 && height == 0; },
+        VkBitmapTextSize::Invalid => { return false; },
+    }
+}
+
+fn main() {
+    if (!check_pong() || !check_font_layout() || !vk_window_open("Ran Vulkan smoke", 320, 180, 160, 90)) { return; }
+    defer vk_window_close();
+    if (vk_window_open("duplicate window", 320, 180, 160, 90) || vk_window_resize(0, 300) || vk_window_begin(-1)) { return; }
+    if (!vk_window_enable_sprites("sprite.vert.spv", "sprite.frag.spv")) { return; }
+    if (vk_window_load_texture("broken.pam") != 0 || vk_window_load_texture("broken.png") != 0) { return; }
+    let ball = vk_window_load_texture("ball-atlas.png");
+    if (ball == 0 || !vk_window_drop_texture(ball)) { return; }
+    let pam = vk_window_load_texture("probe.pam");
+    let png = vk_window_load_texture("probe-indexed.image");
+    if (pam == 0 || png == 0 || pam == png || pam == ball || png == ball || vk_window_drop_texture(ball)) { return; }
+    let font = vk_window_load_texture("ui-font.png");
+    if (font == 0) { return; }
+    let scratch = alloc_array(9);
+    defer free(scratch);
+    let cell = VkSpriteRegion { x: 1, y: 1, width: 3, height: 1 };
+    let green = VkSpriteRegion { x: 3, y: 1, width: 1, height: 1 };
+    let translucent = VkSpriteRegion { x: 2, y: 1, width: 1, height: 1 };
+    let corner = VkSpriteRegion { x: 4, y: 2, width: 1, height: 1 };
+    let outside = VkSpriteRegion { x: 4, y: 2, width: 2, height: 1 };
+    let too_low = VkSpriteRegion { x: 1, y: 3, width: 1, height: 1 };
+    let empty = VkSpriteRegion { x: 0, y: 0, width: 0, height: 1 };
+    let overflow = VkSpriteRegion { x: 9223372036854775807, y: 0, width: 1, height: 1 };
+    let magenta_half = vk_rgba(255, 0, 255, 128);
+    let white_half = vk_rgba(255, 255, 255, 128);
+    let cyan = vk_rgba(0, 255, 255, 255);
+    if (vk_rgba(255, 255, 255, 255) != vk_tint_white || vk_rgba(0, 256, 0, 255) != -1) { return; }
+    let mut prior_resize = 0;
+    let mut shown = 0;
+    let mut after_resize = 0;
+    for (let mut attempt = 0; attempt < 256; attempt = attempt + 1) {
+        if (!vk_window_poll() || !vk_window_begin(0)) { return; }
+        if (!vk_window_rect(-4, 15 + shown, 30, 10, 16777215)) { return; }
+        // A clipped-away rectangle should do nothing, even at an extreme coordinate.
+        if (!vk_window_rect(-9223372036854775807 - 1, 0, 5, 5, 0)) { return; }
+        // Both formats must pass the same GPU pixel checks, before and after resize.
+        let mut probe = png;
+        let mut other = pam;
+        if ((shown / 2) * 2 == shown) { probe = pam; other = png; }
+        if (vk_window_sprite(ball, 30, 30, 30, 12) || vk_window_drop_texture(probe) ||
+            vk_window_sprite_tinted(probe, 30, 30, 30, 12, -1) ||
+            vk_window_sprite_region_tinted(probe, cell, 30, 30, 30, 12, 4294967296) ||
+            vk_window_sprite_tinted(probe, 30, 30, 8193, 12, cyan)) { return; }
+        // Largest valid width/height survive packing. Offscreen draws use no slot.
+        if (!vk_window_sprite_tinted(probe, 160, 0, 8192, 8192, cyan)) { return; }
+        if (vk_window_sprite_region(probe, outside, 30, 30, 30, 12) ||
+            vk_window_sprite_region(probe, too_low, 30, 30, 30, 12) ||
+            vk_window_sprite_region(probe, empty, 30, 30, 30, 12) ||
+            vk_window_sprite_region(probe, overflow, 30, 30, 30, 12)) { return; }
+        // Three sprites, a rectangle, then three more using the same texture.
+        // The two overlapping sprites also check blending within one batch.
+        if (!vk_window_sprite_region(probe, cell, 30, 30, 30, 12) ||
+            !vk_window_sprite_region(probe, green, 128, 30, 12, 12) ||
+            !vk_window_sprite_region_tinted(probe, translucent, 128, 30, 12, 12, magenta_half) ||
+            !vk_window_rect(59, 30, 5, 12, 16711680) ||
+            !vk_window_sprite_tinted(probe, 70, 30, 50, 30, white_half) ||
+            !vk_window_sprite_region(probe, cell, -10, 67, 30, 12) ||
+            !vk_window_sprite_region(probe, corner, 100, 60, 10, 10) ||
+            !vk_window_sprite_region(other, corner, 145, 30, 10, 12)) { return; }
+        // One batch of five glyphs in two colors; spaces and newlines consume no slots.
+        // The rejected labels must not even enqueue their valid prefix.
+        let malformed = [65, 208, 256];
+        let all = TextSpan { start: 0, end: 3 };
+        if (vk_bitmap_label(font, "too long for scratch", scratch, 52, 62, 2) ||
+            vk_bitmap_label(font, "Aλ", scratch, 52, 62, 2) ||
+            vk_bitmap_draw(font, malformed, all, 52, 62, 2) ||
+            vk_bitmap_label_tinted(font, "A", scratch, 52, 62, 2, -1) ||
+            !vk_bitmap_label(font, "A Я\nЁё", scratch, 52, 62, 2) ||
+            !vk_bitmap_label_tinted(font, "A", scratch, 88, 78, 2, cyan)) { return; }
+        // Returning to the probe texture forms the fifth batch. Fill the queue.
+        for (let mut i = 0; i < 1010; i = i + 1) {
+            if (!vk_window_sprite_region(probe, green, 130, 87, 1, 1)) { return; }
+        }
+        if (vk_window_sprite_region(probe, green, 130, 87, 1, 1)) { return; }
+        let result = vk_window_present();
+        if (result == VkWindowFrame::Failed) { return; }
+        if (result == VkWindowFrame::Presented) {
+            shown = shown + 1;
+            if (shown == 4) {
+                prior_resize = vk_window_generation();
+                if (!vk_window_resize(480, 300)) { return; }
+            }
+            if (shown > 4 && vk_window_generation() > prior_resize) { after_resize = after_resize + 1; }
+            if (after_resize == 4) {
+                if (!vk_window_drop_texture(pam) || !vk_window_drop_texture(png) || !vk_window_drop_texture(font)) { return; }
+                print("Ran Vulkan: atlas and text pixels verified across resize; 1022 sprites in 5 draws");
+                return;
+            }
+        }
+    }
+}

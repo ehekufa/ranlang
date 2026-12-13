@@ -1,0 +1,57 @@
+import "time";
+import "date.rnc";
+
+unsafe extern "C" { fn rn_wall_unix_seconds() -> i64; }
+
+class Stopwatch { start_ms: i64 }
+enum ClockUnix { Seconds(i64), Unavailable }
+enum ClockUtc { Time(i64, i64, i64, i64, i64, i64), Unavailable }
+
+fn clock_start() -> Stopwatch {
+    return Stopwatch { start_ms: now_ms() };
+}
+
+fn clock_elapsed_ms(watch: Stopwatch) -> i64 {
+    return elapsed_ms(watch.start_ms);
+}
+
+fn clock_elapsed_seconds(watch: Stopwatch) -> f64 {
+    return delta_seconds(watch.start_ms);
+}
+
+fn clock_unix_seconds() -> ClockUnix {
+    let value = unsafe { rn_wall_unix_seconds() };
+    if (value == -9223372036854775807 - 1) { return ClockUnix::Unavailable; }
+    return ClockUnix::Seconds(value);
+}
+
+fn clock_utc_date() -> DateResult {
+    let reading = clock_unix_seconds();
+    match reading {
+        ClockUnix::Seconds(value) => { return date_from_unix_seconds(value); },
+        ClockUnix::Unavailable => { return DateResult::Invalid; },
+    }
+}
+
+// A single wall-clock reading supplies both the date and the time of day.
+fn clock_utc_now() -> ClockUtc {
+    let reading = clock_unix_seconds();
+    match reading {
+        ClockUnix::Seconds(value) => { return clock_utc_from_unix_seconds(value); },
+        ClockUnix::Unavailable => { return ClockUtc::Unavailable; },
+    }
+}
+
+fn clock_utc_from_unix_seconds(seconds: i64) -> ClockUtc {
+    let date = date_from_unix_seconds(seconds);
+    match date {
+        DateResult::Invalid => { return ClockUtc::Unavailable; },
+        DateResult::Valid(year, month, day) => {
+            let mut rest = seconds - (seconds / 86400) * 86400;
+            if (rest < 0) { rest = rest + 86400; }
+            let minutes = rest / 60;
+            let hours = minutes / 60;
+            return ClockUtc::Time(year, month, day, hours, minutes - hours * 60, rest - minutes * 60);
+        },
+    }
+}

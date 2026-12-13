@@ -1,0 +1,18 @@
+import "math";
+import "text";
+
+fn main() {
+    print("main starts");
+    defer print("main cleanup");
+    spawn {
+        print("worker one");
+        print(text_byte_len("Ran"));
+    }
+    spawn {
+        print("worker two");
+        print(sqrt(25.0));
+    }
+    print("main returns");
+    if (true) { return; }
+    print("unreachable");
+}

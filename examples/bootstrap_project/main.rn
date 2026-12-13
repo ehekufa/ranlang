@@ -1,0 +1,11 @@
+import "include/report.rh";
+imp "lib/values.rn";
+import "include/common.rh";
+
+let combined = base + extra;
+
+fn main() {
+    report_value(combined);
+}
+
+fn increment(n: i64) -> i64 { return n + 1; }

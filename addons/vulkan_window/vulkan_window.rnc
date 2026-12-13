@@ -1,0 +1,120 @@
+// Opt-in one-window 2D backend. Call on the main thread, not from spawn.
+unsafe extern "C" {
+    fn rn_vk_window_open(title: *const u8, width: i64, height: i64, logical_width: i64, logical_height: i64) -> i64;
+    fn rn_vk_window_close() -> i64;
+    fn rn_vk_window_poll() -> i64;
+    fn rn_vk_window_key(key: i64) -> i64;
+    fn rn_vk_window_resize(width: i64, height: i64) -> i64;
+    fn rn_vk_window_generation() -> i64;
+    fn rn_vk_window_begin(rgb: i64) -> i64;
+    fn rn_vk_window_rect(x: i64, y: i64, width: i64, height: i64, rgb: i64) -> i64;
+    fn rn_vk_window_enable_sprites(vert: *const u8, frag: *const u8) -> i64;
+    fn rn_vk_window_texture(path: *const u8) -> i64;
+    fn rn_vk_window_drop_texture(id: i64) -> i64;
+    fn rn_vk_window_sprite_tinted(id: i64, x: i64, y: i64, extent: i64, region: i64, rgba: i64) -> i64;
+    fn rn_vk_window_present() -> i64;
+}
+
+class VkSpriteRegion { x: i64, y: i64, width: i64, height: i64 }
+enum VkWindowFrame { Presented, Skipped, Failed }
+
+let vk_tint_white = 4294967295;
+let vk_key_space = 32;
+let vk_key_s = 83;
+let vk_key_w = 87;
+let vk_key_escape = 256;
+let vk_key_down = 264;
+let vk_key_up = 265;
+
+fn vk_window_open(title: str, width: i64, height: i64, logical_width: i64, logical_height: i64) -> bool {
+    let status = unsafe { rn_vk_window_open(title, width, height, logical_width, logical_height) };
+    return status == 1;
+}
+
+fn vk_window_close() { let ignored = unsafe { rn_vk_window_close() }; }
+
+fn vk_window_poll() -> bool {
+    let status = unsafe { rn_vk_window_poll() };
+    return status == 1;
+}
+
+fn vk_window_key_down(key: i64) -> bool {
+    let status = unsafe { rn_vk_window_key(key) };
+    return status == 1;
+}
+
+fn vk_window_resize(width: i64, height: i64) -> bool {
+    let status = unsafe { rn_vk_window_resize(width, height) };
+    return status == 1;
+}
+
+fn vk_window_generation() -> i64 { return unsafe { rn_vk_window_generation() }; }
+
+fn vk_window_begin(rgb: i64) -> bool {
+    let status = unsafe { rn_vk_window_begin(rgb) };
+    return status == 1;
+}
+
+fn vk_window_rect(x: i64, y: i64, width: i64, height: i64, rgb: i64) -> bool {
+    let status = unsafe { rn_vk_window_rect(x, y, width, height, rgb) };
+    return status == 1;
+}
+
+fn vk_window_enable_sprites(vertex_spv: str, fragment_spv: str) -> bool {
+    let status = unsafe { rn_vk_window_enable_sprites(vertex_spv, fragment_spv) };
+    return status == 1;
+}
+
+// A positive handle lives until dropped or until the window is closed.
+// Zero means that the file could not be loaded or the texture table is full.
+fn vk_window_load_texture(path: str) -> i64 { return unsafe { rn_vk_window_texture(path) }; }
+
+fn vk_window_drop_texture(texture: i64) -> bool {
+    let status = unsafe { rn_vk_window_drop_texture(texture) };
+    return status == 1;
+}
+
+// Pack straight color/opacity as 0xRRGGBBAA. Invalid channels return -1.
+fn vk_rgba(red: i64, green: i64, blue: i64, alpha: i64) -> i64 {
+    if (red < 0 || red > 255 || green < 0 || green > 255 ||
+        blue < 0 || blue > 255 || alpha < 0 || alpha > 255) { return -1; }
+    return ((red * 256 + green) * 256 + blue) * 256 + alpha;
+}
+
+fn vk_window_sprite(texture: i64, x: i64, y: i64, width: i64, height: i64) -> bool {
+    return vk_window_sprite_tinted(texture, x, y, width, height, vk_tint_white);
+}
+
+fn vk_window_sprite_tinted(texture: i64, x: i64, y: i64, width: i64, height: i64, rgba: i64) -> bool {
+    return vk_window_sprite_submit(texture, x, y, width, height, 0, rgba);
+}
+
+// Coordinates are texels from the top-left, before scaling or clipping.
+fn vk_window_sprite_region(texture: i64, source: VkSpriteRegion, x: i64, y: i64, width: i64, height: i64) -> bool {
+    return vk_window_sprite_region_tinted(texture, source, x, y, width, height, vk_tint_white);
+}
+
+fn vk_window_sprite_region_tinted(texture: i64, source: VkSpriteRegion, x: i64, y: i64, width: i64, height: i64, rgba: i64) -> bool {
+    if (source.x < 0 || source.x > 2048 || source.y < 0 || source.y > 2048 ||
+        source.width <= 0 || source.width > 2048 || source.height <= 0 || source.height > 2048) { return false; }
+    // Four base-4096 digits fit in one i64. Zero encodes the whole texture.
+    let region = ((source.height * 4096 + source.width) * 4096 + source.y) * 4096 + source.x;
+    return vk_window_sprite_submit(texture, x, y, width, height, region, rgba);
+}
+
+fn vk_window_sprite_submit(texture: i64, x: i64, y: i64, width: i64, height: i64, region: i64, rgba: i64) -> bool {
+    // Pack the two bounded sizes to keep the native call at six arguments.
+    if (width <= 0 || width > 8192 || height <= 0 || height > 8192) { return false; }
+    let extent = height * 16384 + width;
+    let status = unsafe { rn_vk_window_sprite_tinted(texture, x, y, extent, region, rgba) };
+    return status == 1;
+}
+
+fn vk_window_present() -> VkWindowFrame {
+    let status = unsafe { rn_vk_window_present() };
+    return match status {
+        1 => VkWindowFrame::Presented,
+        0 => VkWindowFrame::Skipped,
+        _ => VkWindowFrame::Failed,
+    };
+}

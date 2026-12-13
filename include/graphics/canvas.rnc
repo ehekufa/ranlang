@@ -1,0 +1,37 @@
+// Packed RGB bytes in caller-owned [i64] storage. No allocations in this library.
+import "color.rnc";
+
+class Canvas { width: i64, height: i64, offset: i64 }
+
+fn Canvas::valid(canvas: Canvas, buffer: [i64]) -> bool {
+    let capacity = array_len(buffer);
+    if (canvas.width <= 0 || canvas.height <= 0 || canvas.offset < 0 || canvas.offset > capacity) {
+        return false;
+    }
+    return canvas.width <= (capacity - canvas.offset) / 3 / canvas.height;
+}
+
+// Draw [left, right) × [top, bottom), clipping before computing byte offsets.
+fn Canvas::fill_rect(canvas: Canvas, buffer: [i64], color: RGB, left: i64, top: i64, right: i64, bottom: i64) -> bool {
+    if (!Canvas::valid(canvas, buffer) || !RGB::valid(color)) { return false; }
+    if (left > right || top > bottom) { return false; }
+    let mut x0 = left;
+    let mut y0 = top;
+    let mut x1 = right;
+    let mut y1 = bottom;
+    if (x0 < 0) { x0 = 0; }
+    if (y0 < 0) { y0 = 0; }
+    if (x1 > canvas.width) { x1 = canvas.width; }
+    if (y1 > canvas.height) { y1 = canvas.height; }
+    if (x0 >= x1 || y0 >= y1) { return true; }
+    for (let mut y = y0; y < y1; y = y + 1) {
+        let row = canvas.offset + 3 * canvas.width * y;
+        for (let mut x = x0; x < x1; x = x + 1) {
+            let pixel = row + 3 * x;
+            buffer[pixel] = color.r;
+            buffer[pixel + 1] = color.g;
+            buffer[pixel + 2] = color.b;
+        }
+    }
+    return true;
+}

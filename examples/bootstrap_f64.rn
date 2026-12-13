@@ -1,0 +1,42 @@
+import "math";
+
+enum Reading { Empty, Value(f64), }
+struct Sensor { gain: f64, reading: Reading, }
+let gain = 25e-2;
+
+fn adjust(x: f64, factor: f64) -> f64 {
+    return (x + 2.0) * factor - 0.5;
+}
+
+fn main() {
+    let mut sensor = Sensor { gain: gain, reading: Reading::Value(9.0) };
+    sensor.gain = sensor.gain * 2.0;
+    let sampled = match sensor.reading {
+        Reading::Value(x) => sqrt(x),
+        Reading::Empty => 0.0,
+    };
+    print(adjust(sampled, sensor.gain));
+    print(abs_f64(-1.5));
+    print(sin(0.0) + cos(0.0) + atan2(0.0, 1.0));
+    let sample = rand();
+    print(sample >= 0.0 && sample < 1.0);
+
+    let max = 1.7976931348623157E+308;
+    print(1.7976931348623158e308 == max);
+    print(00.00017976931348623157e312 == max);
+    print(100000000000000000000.0 == 1e20);
+    print(0e999999999999999 == 0.0);
+    print(1e-324 == 0.0 && 3e-324 > 0.0);
+    print(1.0000000000000002 * 1.0000000000000002 - 1.0000000000000004 == 0.0);
+
+    let nan = 0.0 / 0.0;
+    let root_nan = sqrt(-1.0);
+    let neg_inf = 1.0 / -0.0;
+    let pos_inf = -1.0 / -0.0;
+    print(nan != nan && !(nan < 0.0) && !(nan >= 0.0));
+    print(root_nan != root_nan);
+    print(neg_inf < -max && pos_inf > max);
+    let mut before = 7.25;
+    defer { print(before); }
+    before = adjust(4.0, 0.5);
+}

@@ -1,0 +1,171 @@
+// Nullable strings, explicit optional annotations, chaining, and lazy fallback.
+struct OptionalLabel { value: str?, }
+struct OptionalNumbers { values: [i64]?, }
+struct OptionalScalars { count: i64?, enabled: bool?, ratio: f64?, }
+struct OptionalProfile { title: str, }
+struct OptionalPerson { age: i64, active: bool, name: str, count: i64?, nickname: str?, profile: OptionalProfile?, }
+enum OptionalNumber { Value(i64?), Missing, }
+
+fn maybe_number(present: bool) -> OptionalNumber? {
+    if (present) { return OptionalNumber::Value(77); }
+    return null;
+}
+
+fn person_age(value: OptionalPerson?) -> i64 {
+    return value?.age ?? -3;
+}
+
+fn maybe_person(present: bool) -> OptionalPerson? {
+    if (present) { return OptionalPerson { age: 42, active: false, name: "Ran", count: 9, nickname: "R", profile: OptionalProfile { title: "compiler", }, }; }
+    return null;
+}
+
+fn choose_count(value: i64?) -> i64 {
+    return value ?? -1;
+}
+
+fn maybe_count(enabled: bool) -> i64? {
+    if (enabled) { return 42; }
+    return null;
+}
+
+fn choose_enabled(value: bool?) -> bool {
+    return value ?? false;
+}
+
+fn choose_ratio(value: f64?) -> f64 {
+    return value ?? 1.5;
+}
+
+fn first_or(values: [i64]?) -> i64 {
+    return values?[0] ?? 42;
+}
+
+fn prefer(value: str?) -> str {
+    return value ?? "guest";
+}
+
+fn maybe_name(enabled: bool) -> str? {
+    if (enabled) { return "Ran"; }
+    return null;
+}
+
+fn fallback() -> str {
+    print("fallback called");
+    return "default";
+}
+
+fn main() {
+    let missing: str? = null;
+    let defaulted = missing ?? "ready";
+    print(prefer(missing));
+    print(prefer("direct"));
+    let supplied: str? = "named";
+    print(prefer(supplied));
+    let record = OptionalLabel { value: missing, };
+    print(record.value ?? "field fallback");
+    print(record.value?.byte_len ?? 8);
+    print(maybe_name(false) ?? "function fallback");
+    print(maybe_name(false)?.byte_len ?? 8);
+    print(maybe_name(true)?.byte_len ?? 0);
+    print("direct"?.byte_len ?? 0);
+    print(defaulted);
+
+    let present = "already set";
+    let unchanged = present ?? fallback();
+    print(unchanged);
+
+    let evaluated = null ?? fallback();
+    print(evaluated);
+
+    print(null == null);
+    print(null != "text");
+    print(match null { "text" => false, _ => true, });
+
+    print(null?.byte_len ?? 12);
+    print(missing?.byte_len ?? 7);
+    let short = "ran";
+    let unicode = "ёж";
+    print(short?.byte_len ?? 0);
+    print(unicode?.byte_len ?? 0);
+
+    let absent_values: [i64]? = null;
+    let defaults = [10, 20];
+    let resolved_values = absent_values ?? defaults;
+    print(resolved_values[0] + array_len(resolved_values));
+    let present_values: [i64]? = [30];
+    let kept_values = present_values ?? defaults;
+    print(kept_values[0]);
+    print(first_or(null));
+    print(first_or(defaults));
+    print(absent_values?[1 / 0] ?? 77);
+    print(present_values?[0] ?? -1);
+    let no_values = OptionalNumbers { values: null, };
+    let field_values = no_values.values ?? defaults;
+    print(field_values[1]);
+
+    let count: i64? = null;
+    print(count ?? 7);
+    print(count == null);
+    print(count != null);
+    let mut updated_count: i64? = null;
+    updated_count = 7;
+    print(updated_count ?? 0);
+    print(updated_count == 7);
+    print(updated_count == null);
+    updated_count = null;
+    print(updated_count ?? 0);
+    print(updated_count == null);
+    print(choose_count(12));
+    print(choose_count(null));
+    print(maybe_count(false) ?? 5);
+    print(maybe_count(true) ?? 5);
+    print(choose_enabled(true));
+    print(choose_enabled(null));
+    print(choose_ratio(3.25));
+    print(choose_ratio(null));
+    let flag_check: bool? = true;
+    print(flag_check == true);
+    print(flag_check == null);
+    let ratio_check: f64? = 2.5;
+    print(ratio_check == 2.5);
+    print(ratio_check == null);
+    let scalars = OptionalScalars { count: 9, enabled: null, ratio: 2.75, };
+    print(scalars.count ?? 0);
+    print(scalars.enabled ?? true);
+    print(scalars.ratio ?? 0.0);
+    let wrapped = OptionalNumber::Value(null);
+    print(match wrapped {
+        OptionalNumber::Value(value) => value ?? -2,
+        OptionalNumber::Missing => 0,
+    });
+    let no_number = maybe_number(false);
+    print(no_number == null);
+    print(null == no_number);
+    let number = maybe_number(true) ?? OptionalNumber::Missing;
+    print(match number {
+        OptionalNumber::Value(value) => value ?? -1,
+        OptionalNumber::Missing => 0,
+    });
+
+    print(maybe_person(false)?.age ?? 91);
+    let person = maybe_person(true);
+    let no_person: OptionalPerson? = null;
+    print(no_person == null);
+    print(person == null);
+    print(person != null);
+    print(null == no_person);
+    print(null != person);
+    print(person?.age ?? 0);
+    print(maybe_person(false)?.count ?? 7);
+    print(person?.count ?? 0);
+    print(person?.active ?? true);
+    print(person?.name ?? "nobody");
+    print(person?.nickname ?? "no nickname");
+    print(person?.profile?.title ?? "no profile");
+    print(maybe_person(false)?.profile?.title ?? "no person");
+    let no_profile: OptionalPerson? = OptionalPerson { age: 1, active: false, name: "", count: null, nickname: null, profile: null, };
+    print(no_profile?.profile?.title ?? "missing profile");
+    print(person_age(null));
+    print(person_age(person));
+}

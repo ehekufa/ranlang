@@ -1,0 +1,102 @@
+// Byte ranges are half-open and refer to caller-owned storage.
+import "text";
+
+class TextSpan { start: i64, end: i64 }
+enum TextSplit { Split(i64, i64, i64), Missing, Invalid }
+enum TextAppend { Appended(i64), NoSpace, Invalid }
+enum TextInteger { Parsed(i64), Invalid, Overflow }
+
+fn text_span_valid(buffer: [i64], span: TextSpan) -> bool {
+    return span.start >= 0 && span.end >= span.start && span.end <= array_len(buffer);
+}
+
+// Returns the first matching byte offset, or -1 if absent or the input is invalid.
+fn text_find(buffer: [i64], span: TextSpan, byte: i64) -> i64 {
+    if (!text_span_valid(buffer, span) || byte < 0 || byte > 255) { return -1; }
+    for (let mut i = span.start; i < span.end; i = i + 1) {
+        if (buffer[i] == byte) { return i; }
+    }
+    return -1;
+}
+
+// Split at the first delimiter. Split(start, at, end) describes the two
+// spans [start, at) and [at + 1, end), either of which may be empty.
+fn text_split_once(buffer: [i64], span: TextSpan, delimiter: i64) -> TextSplit {
+    if (!text_span_valid(buffer, span) || delimiter < 0 || delimiter > 255) { return TextSplit::Invalid; }
+    let at = text_find(buffer, span, delimiter);
+    if (at < 0) { return TextSplit::Missing; }
+    return TextSplit::Split(span.start, at, span.end);
+}
+
+fn text_ascii_space(byte: i64) -> bool {
+    return byte == 32 || (byte >= 9 && byte <= 13);
+}
+
+fn text_trim_ascii(buffer: [i64], span: TextSpan) -> TextSpan {
+    if (!text_span_valid(buffer, span)) { return span; }
+    let mut first = span.start;
+    let mut last = span.end;
+    while (first < last && text_ascii_space(buffer[first])) { first = first + 1; }
+    while (last > first && text_ascii_space(buffer[last - 1])) { last = last - 1; }
+    return TextSpan { start: first, end: last };
+}
+
+fn text_equal(left: [i64], a: TextSpan, right: [i64], b: TextSpan) -> bool {
+    if (!text_span_valid(left, a) || !text_span_valid(right, b)) { return false; }
+    let size = a.end - a.start;
+    if (size != b.end - b.start) { return false; }
+    for (let mut i = 0; i < size; i = i + 1) {
+        if (left[a.start + i] != right[b.start + i]) { return false; }
+    }
+    return true;
+}
+
+// First byte offset of needle within the given span, or -1 if absent/invalid.
+fn text_find_span(haystack: [i64], span: TextSpan, needle: [i64], pattern: TextSpan) -> i64 {
+    if (!text_span_valid(haystack, span) || !text_span_valid(needle, pattern)) { return -1; }
+    let length = pattern.end - pattern.start;
+    if (length > span.end - span.start) { return -1; }
+    let last = span.end - length;
+    for (let mut at = span.start; at <= last; at = at + 1) {
+        let mut i = 0;
+        while (i < length && haystack[at + i] == needle[pattern.start + i]) { i = i + 1; }
+        if (i == length) { return at; }
+    }
+    return -1;
+}
+
+// Append UTF-8 bytes, without a trailing NUL. On failure nothing is written.
+fn text_append(buffer: [i64], offset: i64, fragment: str) -> TextAppend {
+    let capacity = array_len(buffer);
+    if (offset < 0 || offset > capacity) { return TextAppend::Invalid; }
+    if (text_byte_len(fragment) > capacity - offset) { return TextAppend::NoSpace; }
+    return TextAppend::Appended(text_copy_bytes(buffer, offset, fragment));
+}
+
+// Strict ASCII decimal, optionally signed. Trim the span first if desired.
+fn text_parse_i64(buffer: [i64], span: TextSpan) -> TextInteger {
+    if (!text_span_valid(buffer, span) || span.start == span.end) { return TextInteger::Invalid; }
+    let mut i = span.start;
+    let sign = buffer[i];
+    let negative = sign == 45;
+    if (negative || sign == 43) { i = i + 1; }
+    if (i == span.end) { return TextInteger::Invalid; }
+    let mut limit = -9223372036854775807;
+    if (negative) { limit = limit - 1; }
+    // Accumulate negatively so that INT64_MIN needs no special negation.
+    let mut value = 0;
+    let mut overflow = false;
+    while (i < span.end) {
+        let byte = buffer[i];
+        if (byte < 48 || byte > 57) { return TextInteger::Invalid; }
+        let digit = byte - 48;
+        if (!overflow) {
+            if (value < (limit + digit) / 10) { overflow = true; }
+            else { value = value * 10 - digit; }
+        }
+        i = i + 1;
+    }
+    if (overflow) { return TextInteger::Overflow; }
+    if (negative) { return TextInteger::Parsed(value); }
+    return TextInteger::Parsed(-value);
+}

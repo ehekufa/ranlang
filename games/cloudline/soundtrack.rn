@@ -1,0 +1,67 @@
+// Two original 11-second stereo loops, synthesized as PCM with integer math.
+import "fs";
+import "text";
+
+fn word16(data: [i64], at: i64, value: i64) {
+    let high = value / 256;
+    data[at] = value - high * 256;
+    data[at + 1] = high;
+}
+
+fn word32(data: [i64], at: i64, value: i64) {
+    let high = value / 65536;
+    word16(data, at, value - high * 65536);
+    word16(data, at + 2, high);
+}
+
+fn triangle(frame: i64, hz: i64) -> i64 {
+    let position = frame * hz;
+    let sample = (position - position / 22050 * 22050) / 22;
+    if (sample < 501) { return sample * 4 - 1000; }
+    return 3000 - sample * 4;
+}
+
+fn pcm(data: [i64], at: i64, value: i64) {
+    let mut raw = value;
+    if (raw < 0) { raw = raw + 65536; }
+    word16(data, at, raw);
+}
+
+fn track(data: [i64], notes: [i64], filename: str, bright: bool) {
+    let frames = 242550;
+    let bytes = frames * 4;
+    let riff = text_copy_bytes(data, 0, "RIFF");
+    word32(data, 4, bytes + 36);
+    let wave = text_copy_bytes(data, 8, "WAVEfmt ");
+    word32(data, 16, 16); word16(data, 20, 1); word16(data, 22, 2);
+    word32(data, 24, 22050); word32(data, 28, 88200);
+    word16(data, 32, 4); word16(data, 34, 16);
+    let payload = text_copy_bytes(data, 36, "data");
+    word32(data, 40, bytes);
+    for (let mut i = 0; i < frames; i = i + 1) {
+        let beat = i / 11025;
+        let tone = notes[beat - beat / 8 * 8];
+        let age = i - beat * 11025;
+        let envelope = (11025 - age) / 45;
+        let attack = age / 4;
+        let mut gain = envelope;
+        if (attack < gain) { gain = attack; }
+        let low = triangle(i, tone) * gain / 70;
+        let mut left = triangle(i, tone * 2) * gain / 120;
+        let mut right = triangle(i + 31, tone * 3) * gain / 150;
+        if (bright) {
+            left = left + triangle(i, tone * 4) * gain / 135;
+            right = right + triangle(i + 17, tone * 5) * gain / 150;
+        }
+        pcm(data, 44 + i * 4, low + left);
+        pcm(data, 46 + i * 4, low + right);
+    }
+    print(write_bytes(filename, data, bytes + 44));
+}
+
+fn main() {
+    let data = alloc_array(970244);
+    defer free(data);
+    track(data, [65, 65, 78, 98, 87, 87, 73, 98], "vault.wav", false);
+    track(data, [98, 117, 131, 156, 147, 131, 117, 110], "escape.wav", true);
+}

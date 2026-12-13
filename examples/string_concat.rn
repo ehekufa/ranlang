@@ -1,0 +1,17 @@
+// String concatenation operator test
+let first = "Привет";
+let second = "Мир";
+
+// Using ++ operator for concatenation
+let greeting = first ++ ", " ++ second ++ "!";
+print(greeting);
+
+// With numbers
+let name = "Ran";
+let version = 1;
+let message = "Язык " ++ name ++ " версия " ++ to_string(version);
+print(message);
+
+// Multi-line
+let text = "Строка 1" ++ "\n" ++ "Строка 2";
+print(text);

@@ -1,0 +1,73 @@
+// Fixed-capacity i64 -> i64 dictionary in caller-owned [i64] storage.
+// Each slot uses three words: state (0 empty, 1 live, 2 deleted), key, value.
+enum MapPut { Inserted, Updated, Full, InvalidStorage }
+enum MapGet { Value(i64), Missing, InvalidStorage }
+
+fn map_capacity(storage: [i64]) -> i64 {
+    let words = array_len(storage);
+    let slots = words / 3;
+    if (slots * 3 != words) { return 0; }
+    return slots;
+}
+
+fn map_clear(storage: [i64]) -> bool {
+    let slots = map_capacity(storage);
+    if (slots == 0) { return false; }
+    for (let mut slot = 0; slot < slots; slot = slot + 1) { storage[slot * 3] = 0; }
+    return true;
+}
+
+// Return the row of a live key, -1 when full, or -2 minus a free row.
+// Do not stop at deleted entries: the key might be further down the chain.
+fn map_probe(storage: [i64], slots: i64, key: i64) -> i64 {
+    let mut slot = key - (key / slots) * slots;
+    if (slot < 0) { slot = slot + slots; }
+    let mut available = -1;
+    for (let mut i = 0; i < slots; i = i + 1) {
+        let row = slot * 3;
+        let state = storage[row];
+        if (state == 1 && storage[row + 1] == key) { return row; }
+        if (state == 0) {
+            if (available < 0) { available = row; }
+            break;
+        }
+        if (state == 2 && available < 0) { available = row; }
+        slot = slot + 1;
+        if (slot == slots) { slot = 0; }
+    }
+    if (available < 0) { return -1; }
+    return -2 - available;
+}
+
+fn map_put(storage: [i64], key: i64, value: i64) -> MapPut {
+    let slots = map_capacity(storage);
+    if (slots == 0) { return MapPut::InvalidStorage; }
+    let result = map_probe(storage, slots, key);
+    if (result >= 0) {
+        storage[result + 2] = value;
+        return MapPut::Updated;
+    }
+    if (result == -1) { return MapPut::Full; }
+    let row = -2 - result;
+    storage[row] = 1;
+    storage[row + 1] = key;
+    storage[row + 2] = value;
+    return MapPut::Inserted;
+}
+
+fn map_get(storage: [i64], key: i64) -> MapGet {
+    let slots = map_capacity(storage);
+    if (slots == 0) { return MapGet::InvalidStorage; }
+    let row = map_probe(storage, slots, key);
+    if (row < 0) { return MapGet::Missing; }
+    return MapGet::Value(storage[row + 2]);
+}
+
+fn map_remove(storage: [i64], key: i64) -> bool {
+    let slots = map_capacity(storage);
+    if (slots == 0) { return false; }
+    let row = map_probe(storage, slots, key);
+    if (row < 0) { return false; }
+    storage[row] = 2;
+    return true;
+}

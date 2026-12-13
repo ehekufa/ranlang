@@ -1,0 +1,18 @@
+import "std:raylib";
+
+fn main() {
+    if !ray_open(640, 360, "Ran + Raylib", 60) {
+        print("Could not open a Raylib window");
+        return;
+    }
+    defer ray_close();
+    let mut x = 284;
+    while !ray_should_close() {
+        if ray_key_down(263) && x > 0 { x = x - 4; }   // Left arrow
+        if ray_key_down(262) && x < 568 { x = x + 4; } // Right arrow
+        ray_begin(337653759);
+        ray_rectangle(x, 156, 72, 48, 861836799);
+        ray_text("Ran + Raylib | Left / Right to move", 20, 20, 20, 4294967295);
+        ray_end();
+    }
+}

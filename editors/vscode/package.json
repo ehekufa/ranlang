@@ -1,7 +1,7 @@
 {
   "name": "ran-lang",
-  "displayName": "Ran Language (.rn / .rh)",
-  "description": "Syntax highlighting, snippets, bracket/folding configuration, and color theme for the Ran programming language (.rn and .rh).",
+  "displayName": "Ran Language (.rn / .rh / .rnc)",
+  "description": "Syntax highlighting, snippets, bracket/folding configuration, and color theme for the Ran programming language (.rn, .rh and .rnc).",
   "version": "1.0.0",
   "publisher": "ehekufa",
   "license": "MIT",
@@ -42,7 +42,8 @@
         ],
         "extensions": [
           ".rn",
-          ".rh"
+          ".rh",
+          ".rnc"
         ],
         "configuration": "./language-configuration.json",
         "icon": {

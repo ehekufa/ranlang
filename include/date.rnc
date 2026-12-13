@@ -1,0 +1,124 @@
+import "text.rnc";
+
+// Proleptic Gregorian calendar, restricted to the four-digit years 0001–9999.
+class Date { year: i64, month: i64, day: i64 }
+enum DateResult { Valid(i64, i64, i64), Invalid }
+enum DateDays { Days(i64), Invalid }
+enum DateFormat { Written(i64), Invalid, NoSpace }
+
+fn date_leap_year(year: i64) -> bool {
+    if (year < 1 || year > 9999) { return false; }
+    return (year / 4) * 4 == year && ((year / 100) * 100 != year || (year / 400) * 400 == year);
+}
+
+fn date_days_in_month(year: i64, month: i64) -> i64 {
+    if (year < 1 || year > 9999 || month < 1 || month > 12) { return 0; }
+    if (month == 2) {
+        if (date_leap_year(year)) { return 29; }
+        return 28;
+    }
+    if (month == 4 || month == 6 || month == 9 || month == 11) { return 30; }
+    return 31;
+}
+
+fn date_valid(value: Date) -> bool {
+    return value.day >= 1 && value.day <= date_days_in_month(value.year, value.month);
+}
+
+// Internal: number of days prior to January 1 of a known in-range year.
+fn date_days_before_year(year: i64) -> i64 {
+    let n = year - 1;
+    return n * 365 + n / 4 - n / 100 + n / 400;
+}
+
+fn date_to_unix_days(value: Date) -> DateDays {
+    if (!date_valid(value)) { return DateDays::Invalid; }
+    let mut days = date_days_before_year(value.year) - 719162 + value.day - 1;
+    for (let mut month = 1; month < value.month; month = month + 1) {
+        days = days + date_days_in_month(value.year, month);
+    }
+    return DateDays::Days(days);
+}
+
+fn date_from_unix_days(days: i64) -> DateResult {
+    if (days < -719162 || days > 2932896) { return DateResult::Invalid; }
+    let ordinal = days + 719162;
+    let mut low = 1;
+    let mut high = 10000;
+    while (high - low > 1) {
+        let mid = (low + high) / 2;
+        if (date_days_before_year(mid) <= ordinal) { low = mid; }
+        else { high = mid; }
+    }
+    let mut remaining = ordinal - date_days_before_year(low);
+    let mut month = 1;
+    let mut length = date_days_in_month(low, month);
+    while (remaining >= length) {
+        remaining = remaining - length;
+        month = month + 1;
+        length = date_days_in_month(low, month);
+    }
+    return DateResult::Valid(low, month, remaining + 1);
+}
+
+fn date_from_unix_seconds(seconds: i64) -> DateResult {
+    let mut days = seconds / 86400;
+    if (seconds < days * 86400) { days = days - 1; }
+    return date_from_unix_days(days);
+}
+
+// Monday is 1, Sunday is 7. An invalid date returns 0.
+fn date_iso_weekday(value: Date) -> i64 {
+    let result = date_to_unix_days(value);
+    match result {
+        DateDays::Days(days) => {
+            let shifted = days + 3;
+            let weekday = shifted - (shifted / 7) * 7;
+            if (weekday < 0) { return weekday + 8; }
+            return weekday + 1;
+        },
+        DateDays::Invalid => { return 0; },
+    }
+}
+
+fn date_parse_iso_bytes(buffer: [i64], span: TextSpan) -> DateResult {
+    if (!text_span_valid(buffer, span) || span.end - span.start != 10) { return DateResult::Invalid; }
+    if (buffer[span.start + 4] != 45 || buffer[span.start + 7] != 45) { return DateResult::Invalid; }
+    for (let mut i = 0; i < 10; i = i + 1) {
+        let byte = buffer[span.start + i];
+        if (i != 4 && i != 7 && (byte < 48 || byte > 57)) { return DateResult::Invalid; }
+    }
+    let s = span.start;
+    let year = (buffer[s] - 48) * 1000 + (buffer[s + 1] - 48) * 100 + (buffer[s + 2] - 48) * 10 + buffer[s + 3] - 48;
+    let month = (buffer[s + 5] - 48) * 10 + buffer[s + 6] - 48;
+    let day = (buffer[s + 8] - 48) * 10 + buffer[s + 9] - 48;
+    let value = Date { year: year, month: month, day: day };
+    if (!date_valid(value)) { return DateResult::Invalid; }
+    return DateResult::Valid(year, month, day);
+}
+
+fn date_parse_iso(input: str) -> DateResult {
+    if (text_byte_len(input) != 10) { return DateResult::Invalid; }
+    let buffer = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let end = text_copy_bytes(buffer, 0, input);
+    let span = TextSpan { start: 0, end: end };
+    return date_parse_iso_bytes(buffer, span);
+}
+
+fn date_format_iso_into(value: Date, output: [i64]) -> DateFormat {
+    if (!date_valid(value)) { return DateFormat::Invalid; }
+    if (array_len(output) < 10) { return DateFormat::NoSpace; }
+    let mut year = value.year;
+    for (let mut i = 3; i >= 0; i = i - 1) {
+        let next = year / 10;
+        output[i] = 48 + year - next * 10;
+        year = next;
+    }
+    output[4] = 45;
+    output[5] = 48 + value.month / 10;
+    output[6] = 48 + value.month - (value.month / 10) * 10;
+    output[7] = 45;
+    output[8] = 48 + value.day / 10;
+    output[9] = 48 + value.day - (value.day / 10) * 10;
+    return DateFormat::Written(10);
+}

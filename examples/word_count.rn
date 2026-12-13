@@ -1,0 +1,57 @@
+import "std:file";
+import "std:text_map";
+
+fn count_words(counts: [i64], handle: i64, line: [i64]) -> bool {
+    while (true) {
+        match read_line_into(handle, line) {
+            LineRead::End => { return true; },
+            LineRead::Line(size) => {
+                let mut i = 0;
+                while (i < size) {
+                    while (i < size && text_ascii_space(line[i])) { i = i + 1; }
+                    let start = i;
+                    while (i < size && !text_ascii_space(line[i])) { i = i + 1; }
+                    if (start == i) { break; }
+                    let word = TextSpan { start: start, end: i };
+                    let count = match text_map_get(counts, line, word) {
+                        TextMapGet::Value(n) => n,
+                        _ => 0,
+                    };
+                    match text_map_put(counts, line, word, count + 1) {
+                        TextMapPut::Inserted | TextMapPut::Updated => {},
+                        TextMapPut::KeyTooLong => { print("A word exceeds 64 bytes"); return false; },
+                        TextMapPut::Full => { print("More than 128 distinct words"); return false; },
+                        _ => { print("Could not store a word"); return false; },
+                    }
+                }
+            },
+            LineRead::TooLong => { print("A line exceeds 1024 bytes"); return false; },
+            _ => { print("Could not read words.txt"); return false; },
+        }
+    }
+    return false;
+}
+
+fn main() {
+    let counts = alloc_array(1 + 128 * (64 + 3));
+    defer free(counts);
+    if (!text_map_init(counts, 64)) { return; }
+    let line = alloc_array(1024);
+    defer free(line);
+    match open_line_file("words.txt") {
+        LineOpen::Opened(handle) => {
+            defer close_line_file(handle);
+            if (!count_words(counts, handle, line)) { return; }
+            let length = match text_append(line, 0, "ran") {
+                TextAppend::Appended(size) => size,
+                _ => 0,
+            };
+            let word = TextSpan { start: 0, end: length };
+            match text_map_get(counts, line, word) {
+                TextMapGet::Value(n) => { print(n); },
+                _ => { print(0); },
+            }
+        },
+        _ => { print("Could not open words.txt"); },
+    }
+}

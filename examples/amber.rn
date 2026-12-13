@@ -1,0 +1,28 @@
+// It’s Time! The host builder fills a fixed-length array before target linking.
+amber table: frozen [i64] = prepare(4) fuse has_expected_shape;
+
+amber fn twice(x: i64) -> i64 {
+    return x * 2;
+}
+
+amber fn prepare(out: [i64]) {
+    let input = [21, -2, 0, 4];
+    for (let mut i = 0; i < array_len(out); i = i + 1) {
+        out[i] = twice(input[i]);
+    }
+    out[2] = 0 - 9223372036854775807 - 1;
+}
+
+amber fn has_expected_shape(values: frozen [i64]) -> bool {
+    return array_len(values) == 4 && values[1] < 0 && values[3] > 0;
+}
+
+fn read(values: frozen [i64]) -> i64 {
+    return values[0] + array_len(values);
+}
+
+fn main() {
+    print(read(table));
+    print(table[1]);
+    print(table[2]);
+}

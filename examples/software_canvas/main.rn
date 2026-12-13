@@ -1,0 +1,19 @@
+import "fs";
+import "text";
+import "std:canvas";
+
+fn main() {
+    let buffer = alloc_array(3 * 96 * 64 + 13);
+    defer free(buffer);
+    let offset = text_copy_bytes(buffer, 0, "P6\n96 64\n255\n");
+    let canvas = Canvas { width: 96, height: 64, offset: offset };
+    let background = Canvas::fill_rect(canvas, buffer, RGB { r: 13, g: 24, b: 46 }, 0, 0, 96, 64);
+    let horizon = Canvas::fill_rect(canvas, buffer, RGB { r: 48, g: 58, b: 93 }, -3, 42, 105, 67);
+    let sun = Canvas::fill_rect(canvas, buffer, RGB { r: 255, g: 128, b: 104 }, 35, 19, 61, 39);
+    let tower = Canvas::fill_rect(canvas, buffer, RGB { r: 120, g: 219, b: 191 }, 70, 25, 80, 53);
+    if (background && horizon && sun && tower) {
+        print(write_bytes("ran-canvas.ppm", buffer, offset + 3 * 96 * 64));
+    } else {
+        print(false);
+    }
+}

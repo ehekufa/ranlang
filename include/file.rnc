@@ -1,0 +1,100 @@
+// Recoverable file operations.
+import "fs";
+
+enum FileRead { Read(i64), NotFound, TooLarge, InvalidPath, IoError, NoMemory }
+enum FileWrite { Written, InvalidPath, InvalidLength, InvalidByte, NoMemory, IoError, NoSpace }
+
+// The positive handle is an opaque token, live until close_line_file.
+enum LineOpen { Opened(i64), NotFound, Limit, InvalidPath, IoError, NoMemory }
+enum LineRead { Line(i64), End, TooLong, InvalidHandle, IoError }
+
+enum DirectoryOpen { Opened(i64), NotFound, Limit, InvalidPath, IoError, NoMemory, NotDirectory }
+enum DirectoryRead { Entry(i64), End, TooLong, InvalidHandle, IoError }
+
+fn read_file_into(path: str, buffer: [i64]) -> FileRead {
+    let size = try_read_bytes_into(path, buffer);
+    if (size >= 0) { return FileRead::Read(size); }
+    return match size {
+        -1 => FileRead::NotFound,
+        -2 => FileRead::TooLarge,
+        -3 => FileRead::InvalidPath,
+        -5 => FileRead::NoMemory,
+        _ => FileRead::IoError,
+    };
+}
+
+fn file_write_result(status: i64) -> FileWrite {
+    return match status {
+        0 => FileWrite::Written,
+        -1 => FileWrite::InvalidPath,
+        -2 => FileWrite::InvalidLength,
+        -3 => FileWrite::InvalidByte,
+        -4 => FileWrite::NoMemory,
+        -6 => FileWrite::NoSpace,
+        _ => FileWrite::IoError,
+    };
+}
+
+fn write_file_from(path: str, buffer: [i64], length: i64) -> FileWrite {
+    return file_write_result(try_write_bytes(path, buffer, length));
+}
+
+fn replace_file_from(path: str, buffer: [i64], length: i64) -> FileWrite {
+    return file_write_result(try_replace_bytes(path, buffer, length));
+}
+
+fn line_open_result(handle: i64) -> LineOpen {
+    if (handle > 0) { return LineOpen::Opened(handle); }
+    return match handle {
+        -1 => LineOpen::NotFound,
+        -2 => LineOpen::Limit,
+        -3 => LineOpen::InvalidPath,
+        -5 => LineOpen::NoMemory,
+        _ => LineOpen::IoError,
+    };
+}
+
+fn open_line_file(path: str) -> LineOpen { return line_open_result(open_line_input(path)); }
+
+fn open_line_file_bytes(path: [i64], length: i64) -> LineOpen {
+    return line_open_result(open_line_input_bytes(path, length));
+}
+
+fn read_line_into(handle: i64, buffer: [i64]) -> LineRead {
+    let size = read_line_input(handle, buffer);
+    if (size >= 0) { return LineRead::Line(size); }
+    return match size {
+        -1 => LineRead::End,
+        -2 => LineRead::TooLong,
+        -3 => LineRead::InvalidHandle,
+        _ => LineRead::IoError,
+    };
+}
+
+fn close_line_file(handle: i64) -> bool { return close_line_input(handle); }
+
+fn open_directory(path: str) -> DirectoryOpen {
+    let handle = open_directory_input(path);
+    if (handle > 0) { return DirectoryOpen::Opened(handle); }
+    return match handle {
+        -1 => DirectoryOpen::NotFound,
+        -2 => DirectoryOpen::Limit,
+        -3 => DirectoryOpen::InvalidPath,
+        -5 => DirectoryOpen::NoMemory,
+        -6 => DirectoryOpen::NotDirectory,
+        _ => DirectoryOpen::IoError,
+    };
+}
+
+fn read_directory_into(handle: i64, buffer: [i64]) -> DirectoryRead {
+    let size = read_directory_input(handle, buffer);
+    if (size >= 0) { return DirectoryRead::Entry(size); }
+    return match size {
+        -1 => DirectoryRead::End,
+        -2 => DirectoryRead::TooLong,
+        -3 => DirectoryRead::InvalidHandle,
+        _ => DirectoryRead::IoError,
+    };
+}
+
+fn close_directory(handle: i64) -> bool { return close_directory_input(handle); }

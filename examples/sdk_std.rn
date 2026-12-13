@@ -1,0 +1,6 @@
+import "std:vec2";
+
+fn main() {
+    let point = Vec2::new(3, 4);
+    print(Vec2::length_squared(point));
+}

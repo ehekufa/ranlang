@@ -1,0 +1,108 @@
+// Desktop graphics. Link the optional bridge with --with-raylib.
+unsafe extern "C" {
+    fn rn_ray_open(width: i64, height: i64, title: *const u8, fps: i64) -> i64;
+    fn rn_ray_close() -> i64;
+    fn rn_ray_should_close() -> i64;
+    fn rn_ray_key_down(key: i64) -> i64;
+    fn rn_ray_key_pressed() -> i64;
+    fn rn_ray_begin(rgba: i64) -> i64;
+    fn rn_ray_end() -> i64;
+    fn rn_ray_rectangle(x: i64, y: i64, width: i64, height: i64, rgba: i64) -> i64;
+    fn rn_ray_text(text: *const u8, x: i64, y: i64, pixels: i64, rgba: i64) -> i64;
+    fn rn_ray_load_texture(path: *const u8) -> i64;
+    fn rn_ray_texture(id: i64, x: i64, y: i64, rgba: i64) -> i64;
+    fn rn_ray_load_font(path: *const u8) -> i64;
+    fn rn_ray_font_text(id: i64, text: *const u8, x: i64, y: i64, pixels: i64, rgba: i64) -> i64;
+    fn rn_ray_load_sound(path: *const u8) -> i64;
+    fn rn_ray_play_sound(id: i64) -> i64;
+    fn rn_ray_drop(id: i64) -> i64;
+    fn rn_ray_capture(path: *const u8) -> i64;
+    fn rn_ray_load_model(path: *const u8) -> i64;
+    fn rn_ray_drop_model(id: i64) -> i64;
+    fn rn_ray_camera_position(x: i64, y: i64, z: i64) -> i64;
+    fn rn_ray_camera_target(x: i64, y: i64, z: i64) -> i64;
+    fn rn_ray_camera_up(x: i64, y: i64, z: i64) -> i64;
+    fn rn_ray_camera_fovy(degrees: i64) -> i64;
+    fn rn_ray_begin_3d(projection: i64) -> i64;
+    fn rn_ray_end_3d() -> i64;
+    fn rn_ray_draw_model(model_id: i64, pos_x: i64, pos_y: i64, pos_z: i64) -> i64;
+    fn rn_ray_cube_size(width: i64, height: i64, length: i64) -> i64;
+    fn rn_ray_draw_cube(x: i64, y: i64, z: i64, rgba: i64) -> i64;
+    fn rn_ray_draw_cube_wires(x: i64, y: i64, z: i64, rgba: i64) -> i64;
+    fn rn_ray_sphere_radius(radius: i64) -> i64;
+    fn rn_ray_draw_sphere(x: i64, y: i64, z: i64, rgba: i64) -> i64;
+    fn rn_ray_draw_grid(slices: i64, spacing: i64) -> i64;
+}
+
+fn ray_open(width: i64, height: i64, title: str, fps: i64) -> bool {
+    return (unsafe { rn_ray_open(width, height, title, fps) }) != 0;
+}
+fn ray_close() { let status = unsafe { rn_ray_close() }; }
+fn ray_should_close() -> bool { return (unsafe { rn_ray_should_close() }) != 0; }
+fn ray_key_down(key: i64) -> bool { return (unsafe { rn_ray_key_down(key) }) != 0; }
+fn ray_key_pressed() -> i64 { return unsafe { rn_ray_key_pressed() }; }
+fn ray_begin(rgba: i64) -> bool { return (unsafe { rn_ray_begin(rgba) }) != 0; }
+fn ray_end() -> bool { return (unsafe { rn_ray_end() }) != 0; }
+fn ray_rectangle(x: i64, y: i64, width: i64, height: i64, rgba: i64) -> bool {
+    return (unsafe { rn_ray_rectangle(x, y, width, height, rgba) }) != 0;
+}
+fn ray_text(text: str, x: i64, y: i64, pixels: i64, rgba: i64) -> bool {
+    return (unsafe { rn_ray_text(text, x, y, pixels, rgba) }) != 0;
+}
+fn ray_load_texture(path: str) -> i64 { return unsafe { rn_ray_load_texture(path) }; }
+fn ray_texture(id: i64, x: i64, y: i64, rgba: i64) -> bool {
+    return (unsafe { rn_ray_texture(id, x, y, rgba) }) != 0;
+}
+fn ray_load_font(path: str) -> i64 { return unsafe { rn_ray_load_font(path) }; }
+fn ray_font_text(id: i64, text: str, x: i64, y: i64, pixels: i64, rgba: i64) -> bool {
+    return (unsafe { rn_ray_font_text(id, text, x, y, pixels, rgba) }) != 0;
+}
+fn ray_load_sound(path: str) -> i64 { return unsafe { rn_ray_load_sound(path) }; }
+fn ray_play_sound(id: i64) -> bool { return (unsafe { rn_ray_play_sound(id) }) != 0; }
+fn ray_drop(id: i64) -> bool { return (unsafe { rn_ray_drop(id) }) != 0; }
+fn ray_capture(path: str) -> bool { return (unsafe { rn_ray_capture(path) }) != 0; }
+fn ray_load_model(path: str) -> i64 { return unsafe { rn_ray_load_model(path) }; }
+fn ray_drop_model(id: i64) -> bool { return (unsafe { rn_ray_drop_model(id) }) != 0; }
+
+// 3D camera setup - call these before ray_begin_3d
+fn ray_camera_position(x: i64, y: i64, z: i64) -> bool {
+    return (unsafe { rn_ray_camera_position(x, y, z) }) != 0;
+}
+fn ray_camera_target(x: i64, y: i64, z: i64) -> bool {
+    return (unsafe { rn_ray_camera_target(x, y, z) }) != 0;
+}
+fn ray_camera_up(x: i64, y: i64, z: i64) -> bool {
+    return (unsafe { rn_ray_camera_up(x, y, z) }) != 0;
+}
+fn ray_camera_fovy(degrees: i64) -> bool {
+    return (unsafe { rn_ray_camera_fovy(degrees) }) != 0;
+}
+fn ray_begin_3d(perspective: bool) -> bool {
+    let mut projection = 1;
+    if perspective { projection = 0; }
+    return (unsafe { rn_ray_begin_3d(projection) }) != 0;
+}
+fn ray_end_3d() -> bool { return (unsafe { rn_ray_end_3d() }) != 0; }
+fn ray_draw_model(id: i64, pos_x: i64, pos_y: i64, pos_z: i64) -> bool {
+    return (unsafe { rn_ray_draw_model(id, pos_x, pos_y, pos_z) }) != 0;
+}
+
+// Primitive drawing: sizes in millimeters.
+fn ray_cube_size(width: i64, height: i64, length: i64) -> bool {
+    return (unsafe { rn_ray_cube_size(width, height, length) }) != 0;
+}
+fn ray_draw_cube(x: i64, y: i64, z: i64, rgba: i64) -> bool {
+    return (unsafe { rn_ray_draw_cube(x, y, z, rgba) }) != 0;
+}
+fn ray_draw_cube_wires(x: i64, y: i64, z: i64, rgba: i64) -> bool {
+    return (unsafe { rn_ray_draw_cube_wires(x, y, z, rgba) }) != 0;
+}
+fn ray_sphere_radius(radius: i64) -> bool {
+    return (unsafe { rn_ray_sphere_radius(radius) }) != 0;
+}
+fn ray_draw_sphere(x: i64, y: i64, z: i64, rgba: i64) -> bool {
+    return (unsafe { rn_ray_draw_sphere(x, y, z, rgba) }) != 0;
+}
+fn ray_draw_grid(slices: i64, spacing: i64) -> bool {
+    return (unsafe { rn_ray_draw_grid(slices, spacing) }) != 0;
+}

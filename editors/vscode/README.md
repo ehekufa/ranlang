@@ -1,10 +1,10 @@
-# Ran Language Support for VS Code (`.rn` / `.rh`)
+# Ran Language Support for VS Code (`.rn` / `.rh` / `.rnc`)
 
 Официальное расширение VS Code (а также Cursor / VSCodium) для языка программирования **Ran (`ranlang`)**.
 
 ## Возможности
 
-- **Подсветка синтаксиса TextMate** (`syntaxes/ran.tmLanguage.json`) для файлов `.rn` и заголовков `.rh`:
+- **Подсветка синтаксиса TextMate** (`syntaxes/ran.tmLanguage.json`) для файлов `.rn`, заголовков `.rh` и дополнений `.rnc`:
   - ключевые слова управления (`if`, `else`, `while`, `for`, `break`, `continue`, `return`, `match`, `defer`, `spawn`), объявления (`fn`, `let`, `mut`, `struct`, `enum`), импорты (`import`, `imp`, `from`), FFI (`unsafe extern "C"`, `*const u8`);
   - примитивные (`i64`, `int`, `f64`, `bool`, `str`, `u8`) и пользовательские типы (`struct`, `enum`, пути `Enum::Variant`);
   - встроенные функции стандартной библиотеки (`fs`, `json`, `math`, `time`), ручной памяти (`alloc_array`, `array_len`, `free`), UI/2D/3D/медиа (`print`, `game`, `label`, `button`, `tick`, `pixel`, `pixel_rect`, `scene3d`, `camera3d`, `box3d`, `Joystick`, `play_sound`, `play_music`, `tree_*`, `snow_*`);
@@ -60,4 +60,4 @@ code --install-extension editors/vscode/ran-lang-1.0.0.vsix
 python3 editors/vscode/scripts/verify-grammar.py
 ```
 
-Скрипт проверяет все JSON-манифесты, компилирует все регулярные выражения грамматики, валидирует сниппеты и прогоняет токенизацию по всем реальным `.rn` и `.rh` файлам репозитория.
+Скрипт проверяет все JSON-манифесты, компилирует все регулярные выражения грамматики, валидирует сниппеты и прогоняет токенизацию по всем реальным `.rn`, `.rh` и `.rnc` файлам репозитория.

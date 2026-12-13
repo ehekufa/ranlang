@@ -1,0 +1,19 @@
+import "rnython.rnc";
+
+fn main() {
+    let normal = rnython_run_with_i64_pair("python3", "- script.py", -9223372036854775807 - 1, 9223372036854775807);
+    match normal {
+        RnythonResult::Exited(code) => { print(code == 7); },
+        _ => { print(false); },
+    }
+    let missing = rnython_run_with("./nonexistent-python", "- script.py");
+    match missing {
+        RnythonResult::InterpreterNotFound => { print(true); },
+        _ => { print(false); },
+    }
+    let invalid = rnython_run_file("-");
+    match invalid {
+        RnythonResult::InvalidPath => { print(true); },
+        _ => { print(false); },
+    }
+}

@@ -1,0 +1,23 @@
+import "std:pcall";
+
+fn divide(a: i64, b: i64) -> i64 throws {
+    if (b == 0) { raise "division by zero"; }
+    return a / b;
+}
+
+fn calculate(b: i64) -> i64 throws {
+    defer print("leaving calculate");
+    let value = try divide(40, b);
+    return value + 2;
+}
+
+fn main() {
+    match pcall(calculate(0)) {
+        PcallResult::Ok(value) => { print(value); },
+        PcallResult::Err(message) => { print(message); },
+    }
+    match pcall(calculate(1)) {
+        PcallResult::Ok(value) => { print(value); },
+        PcallResult::Err(message) => { print(message); },
+    }
+}

@@ -1,0 +1,46 @@
+import "std:clock";
+import "std:date";
+import "std:duration";
+import "std:file";
+
+fn main() {
+    let watch = clock_start();
+    let today = clock_utc_date();
+    match today {
+        DateResult::Valid(year, month, day) => {
+            let buffer = alloc_array(10);
+            defer free(buffer);
+            let value = Date { year: year, month: month, day: day };
+            let formatted = date_format_iso_into(value, buffer);
+            match formatted {
+                DateFormat::Written(count) => {
+                    let result = write_file_from("today-utc.txt", buffer, count);
+                    match result {
+                        FileWrite::Written => { print("Wrote today-utc.txt"); },
+                        _ => { print("Could not write today-utc.txt"); },
+                    }
+                },
+                _ => { print("Could not format UTC date"); },
+            }
+        },
+        DateResult::Invalid => { print("UTC date unavailable"); },
+    }
+
+    // For example: the elapsed playback time of a video, in milliseconds.
+    let playback = 3723456;
+    let buffer = alloc_array(24);
+    defer free(buffer);
+    let formatted = duration_format_into(playback, buffer);
+    match formatted {
+        DurationFormat::Written(count) => {
+            let result = write_file_from("playback.txt", buffer, count);
+            match result {
+                FileWrite::Written => { print("Wrote playback.txt"); },
+                _ => { print("Could not write playback.txt"); },
+            }
+        },
+        _ => { print("Could not format playback time"); },
+    }
+    print("Elapsed running the example (ms):");
+    print(clock_elapsed_ms(watch));
+}

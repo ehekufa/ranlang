@@ -1,0 +1,40 @@
+import "std:file";
+import "std:text";
+
+fn count_log_names(handle: i64) {
+    let name = alloc_array(1024);
+    defer free(name);
+    let suffix = alloc_array(4);
+    defer free(suffix);
+    let width = match text_append(suffix, 0, ".log") {
+        TextAppend::Appended(size) => size,
+        _ => 0,
+    };
+    let expected = TextSpan { start: 0, end: width };
+    let mut matches = 0;
+    while (true) {
+        match read_directory_into(handle, name) {
+            DirectoryRead::Entry(size) => {
+                if (size >= width) {
+                    let tail = TextSpan { start: size - width, end: size };
+                    if (text_equal(name, tail, suffix, expected)) { matches = matches + 1; }
+                }
+            },
+            DirectoryRead::TooLong => { print("Skipped an oversized name"); },
+            DirectoryRead::End => { print(matches); return; },
+            _ => { print("Could not read the directory"); return; },
+        }
+    }
+}
+
+fn main() {
+    match open_directory(".") {
+        DirectoryOpen::Opened(handle) => {
+            defer {
+                if (!close_directory(handle)) { print("Could not close the directory"); }
+            }
+            count_log_names(handle);
+        },
+        _ => { print("Could not open the current directory"); },
+    }
+}

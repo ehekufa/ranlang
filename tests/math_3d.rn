@@ -1,0 +1,106 @@
+// Importing Mat4 alone also supplies the Vec3 type it works with.
+import "std:mat4";
+import "math";
+
+fn near(actual: f64, expected: f64) -> bool {
+    return abs_f64(actual - expected) <= 1e-12;
+}
+
+fn vector_near(v: Vec3, x: f64, y: f64, z: f64) -> bool {
+    return near(v.x, x) && near(v.y, y) && near(v.z, z);
+}
+
+fn matrix_equal(a: Mat4, b: Mat4) -> bool {
+    return a.m00 == b.m00 && a.m01 == b.m01 && a.m02 == b.m02 && a.m03 == b.m03
+        && a.m10 == b.m10 && a.m11 == b.m11 && a.m12 == b.m12 && a.m13 == b.m13
+        && a.m20 == b.m20 && a.m21 == b.m21 && a.m22 == b.m22 && a.m23 == b.m23
+        && a.m30 == b.m30 && a.m31 == b.m31 && a.m32 == b.m32 && a.m33 == b.m33;
+}
+
+fn check_vectors() -> bool {
+    let a = Vec3::new(1.0, 2.0, 3.0);
+    let b = Vec3::new(2.0, -1.0, 4.0);
+    let cross = Vec3::cross(a, b);
+    return vector_near(Vec3::add(a, b), 3.0, 1.0, 7.0)
+        && vector_near(Vec3::sub(a, b), -1.0, 3.0, -1.0)
+        && vector_near(Vec3::scale(a, -2.0), -2.0, -4.0, -6.0)
+        && Vec3::dot(a, b) == 12.0 && Vec3::length_squared(a) == 14.0
+        && vector_near(cross, 11.0, 2.0, -5.0)
+        && Vec3::dot(cross, a) == 0.0 && Vec3::dot(cross, b) == 0.0;
+}
+
+fn check_lengths() -> bool {
+    let zero = Vec3::new(0.0, 0.0, 0.0);
+    let ordinary = Vec3::new(3.0, 0.0, 4.0);
+    let large = Vec3::new(3e300, 0.0, 4e300);
+    let small = Vec3::new(3e-300, 0.0, 4e-300);
+    let inf = 1e300 * 1e300;
+    let nan = inf - inf;
+    return Vec3::length(zero) == 0.0 && near(Vec3::length(ordinary), 5.0)
+        && near(Vec3::length(large) / 1e300, 5.0) && near(Vec3::length(small) / 1e-300, 5.0)
+        && vector_near(Vec3::normalize(ordinary), 0.6, 0.0, 0.8)
+        && vector_near(Vec3::normalize(large), 0.6, 0.0, 0.8)
+        && vector_near(Vec3::normalize(small), 0.6, 0.0, 0.8)
+        && vector_near(Vec3::normalize(zero), 0.0, 0.0, 0.0)
+        && vector_near(Vec3::normalize(Vec3::new(1.0, inf, 0.0)), 0.0, 0.0, 0.0)
+        && vector_near(Vec3::normalize(Vec3::new(1.0, 0.0, nan)), 0.0, 0.0, 0.0);
+}
+
+fn check_transforms() -> bool {
+    let quarter_turn = 1.5707963267948966;
+    let x = Vec3::new(1.0, 0.0, 0.0);
+    let y = Vec3::new(0.0, 1.0, 0.0);
+    let z = Vec3::new(0.0, 0.0, 1.0);
+    let rotate = Mat4::rotation_z(quarter_turn);
+    let move = Mat4::translation(Vec3::new(10.0, 20.0, 30.0));
+    let scale = Mat4::scale(Vec3::new(2.0, 3.0, -4.0));
+    let model = Mat4::mul(move, Mat4::mul(rotate, scale));
+    let vertex = Vec3::new(1.0, 1.0, 1.0);
+    return vector_near(Mat4::transform_point(Mat4::identity(), vertex), 1.0, 1.0, 1.0)
+        && vector_near(Mat4::transform_direction(Mat4::rotation_x(quarter_turn), y), 0.0, 0.0, 1.0)
+        && vector_near(Mat4::transform_direction(Mat4::rotation_y(quarter_turn), z), 1.0, 0.0, 0.0)
+        && vector_near(Mat4::transform_direction(rotate, x), 0.0, 1.0, 0.0)
+        && vector_near(Mat4::transform_point(model, vertex), 7.0, 22.0, 26.0)
+        && vector_near(Mat4::transform_direction(model, vertex), -3.0, 2.0, -4.0)
+        && vector_near(Mat4::transform_point(Mat4::mul(scale, move), vertex), 22.0, 63.0, -124.0);
+}
+
+fn check_dense_matrices() -> bool {
+    let a = Mat4 {
+        m00: 1.0, m01: 2.0, m02: 0.0, m03: -1.0,
+        m10: 0.0, m11: 1.0, m12: 3.0, m13: 2.0,
+        m20: 4.0, m21: 0.0, m22: 2.0, m23: 1.0,
+        m30: 1.0, m31: -2.0, m32: 0.0, m33: 3.0
+    };
+    let b = Mat4 {
+        m00: 1.0, m01: 0.0, m02: 2.0, m03: 1.0,
+        m10: 0.0, m11: 3.0, m12: -1.0, m13: 0.0,
+        m20: 2.0, m21: 1.0, m22: 0.0, m23: -2.0,
+        m30: 3.0, m31: 0.0, m32: 1.0, m33: 2.0
+    };
+    let expected = Mat4 {
+        m00: -2.0, m01: 6.0, m02: -1.0, m03: -1.0,
+        m10: 12.0, m11: 6.0, m12: 1.0, m13: -2.0,
+        m20: 11.0, m21: 2.0, m22: 9.0, m23: 2.0,
+        m30: 10.0, m31: -6.0, m32: 7.0, m33: 7.0
+    };
+    let transposed = Mat4 {
+        m00: 1.0, m01: 0.0, m02: 4.0, m03: 1.0,
+        m10: 2.0, m11: 1.0, m12: 0.0, m13: -2.0,
+        m20: 0.0, m21: 3.0, m22: 2.0, m23: 0.0,
+        m30: -1.0, m31: 2.0, m32: 1.0, m33: 3.0
+    };
+    let identity = Mat4::identity();
+    return matrix_equal(Mat4::mul(a, b), expected)
+        && matrix_equal(Mat4::mul(a, identity), a)
+        && matrix_equal(Mat4::mul(identity, a), a)
+        && matrix_equal(Mat4::transpose(a), transposed)
+        && matrix_equal(Mat4::transpose(transposed), a);
+}
+
+fn main() {
+    print(check_vectors());
+    print(check_lengths());
+    print(check_transforms());
+    print(check_dense_matrices());
+}

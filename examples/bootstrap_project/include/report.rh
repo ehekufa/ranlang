@@ -1,0 +1,7 @@
+import "common.rh";
+import "math";
+
+fn report_value(n: i64) {
+    print(increment(n));
+    print(sqrt(9.0));
+}

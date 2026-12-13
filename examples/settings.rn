@@ -1,0 +1,50 @@
+import "std:file";
+import "std:text";
+
+fn show_settings(data: [i64], size: i64) {
+    let key_bytes = alloc_array(4);
+    defer free(key_bytes);
+    let key_end = match text_append(key_bytes, 0, "port") {
+        TextAppend::Appended(end) => end,
+        _ => 0,
+    };
+    let key = TextSpan { start: 0, end: key_end };
+    let mut cursor = 0;
+    while (cursor < size) {
+        let tail = TextSpan { start: cursor, end: size };
+        let mut end = text_find(data, tail, 10); // LF
+        if (end < 0) { end = size; }
+        let line = text_trim_ascii(data, TextSpan { start: cursor, end: end });
+        cursor = end + 1;
+        if (line.start == line.end) { continue; }
+        if (data[line.start] == 35) { continue; } // comment
+        match text_split_once(data, line, 61) { // '='
+            TextSplit::Split(first, separator, last) => {
+                let name = text_trim_ascii(data, TextSpan { start: first, end: separator });
+                if (text_equal(data, name, key_bytes, key)) {
+                    let value = text_trim_ascii(data, TextSpan { start: separator + 1, end: last });
+                    match text_parse_i64(data, value) {
+                        TextInteger::Parsed(port) => {
+                            if (port >= 1 && port <= 65535) { print(port); }
+                            else { print("Port must be in 1..65535"); }
+                        },
+                        TextInteger::Invalid => { print("Port is not a decimal number"); },
+                        TextInteger::Overflow => { print("Port is outside i64 range"); },
+                    }
+                }
+            },
+            _ => { print("Expected key=value"); },
+        }
+    }
+}
+
+fn main() {
+    let data = alloc_array(4096);
+    defer free(data);
+    match read_file_into("settings.txt", data) {
+        FileRead::Read(size) => { show_settings(data, size); },
+        FileRead::NotFound => { print("No settings.txt"); },
+        FileRead::TooLarge => { print("settings.txt exceeds 4096 bytes"); },
+        _ => { print("Could not read settings.txt"); },
+    }
+}

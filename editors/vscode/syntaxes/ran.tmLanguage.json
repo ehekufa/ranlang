@@ -4,7 +4,8 @@
   "scopeName": "source.ran",
   "fileTypes": [
     "rn",
-    "rh"
+    "rh",
+    "rnc"
   ],
   "patterns": [
     { "include": "#comments" },
@@ -121,6 +122,22 @@
     "declarations": {
       "patterns": [
         {
+          "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)(::)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "storage.type.function.ran" },
+            "2": { "name": "entity.name.type.class.ran" },
+            "3": { "name": "punctuation.accessor.ran" },
+            "4": { "name": "entity.name.function.ran" }
+          }
+        },
+        {
+          "match": "\\b(class)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "storage.type.class.ran" },
+            "2": { "name": "entity.name.type.class.ran" }
+          }
+        },
+        {
           "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b",
           "captures": {
             "1": { "name": "storage.type.function.ran" },
@@ -197,7 +214,7 @@
       "patterns": [
         {
           "name": "keyword.control.ran",
-          "match": "\\b(?:if|else|while|for|break|continue|return|match|defer|spawn)\\b"
+          "match": "\\b(?:if|else|while|for|break|continue|return|match|defer|spawn|throws|raise|try|pcall|in)\\b"
         },
         {
           "name": "keyword.control.import.ran",
@@ -205,7 +222,7 @@
         },
         {
           "name": "storage.modifier.ran",
-          "match": "\\b(?:mut|const|unsafe|extern)\\b"
+          "match": "\\b(?:mut|const|unsafe|extern|amber|frozen|fuse)\\b"
         },
         {
           "name": "storage.type.ran",
@@ -272,6 +289,13 @@
     "field-access": {
       "patterns": [
         {
+          "match": "(\\?\\.)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "punctuation.accessor.optional.ran" },
+            "2": { "name": "variable.other.property.ran" }
+          }
+        },
+        {
           "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)\\b",
           "captures": {
             "1": { "name": "punctuation.accessor.dot.ran" },
@@ -285,6 +309,14 @@
         {
           "name": "keyword.operator.arrow.ran",
           "match": "=>|->"
+        },
+        {
+          "name": "keyword.operator.null-coalescing.ran",
+          "match": "\\?\\?"
+        },
+        {
+          "name": "keyword.operator.optional-type.ran",
+          "match": "\\?"
         },
         {
           "name": "punctuation.accessor.ran",
