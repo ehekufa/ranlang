@@ -567,7 +567,7 @@ jobs:
             echo "::error title=32-bit program output::$output"
             exit 1
           fi
-          elf=$(run_logged inspect file "$RUNNER_TEMP/singularity-sdk/bin/singularity")
+          elf=$(run_logged inspect file "$RUNNER_TEMP/singularity-sdk/lib/singularity/ran-bootstrap")
           if ! grep -Fq 'ELF 32-bit' <<< "$elf"; then
             echo "::error title=SDK is not 32-bit::$elf"
             exit 1
