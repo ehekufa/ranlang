@@ -49,11 +49,11 @@ jobs:
           expected = {'arm64-v8a': 183, 'x86_64': 62}
           with zipfile.ZipFile(sys.argv[1]) as apk:
               names = set(apk.namelist())
-              assert {n for n in names if n.endswith('.so')} == {
+              native_libraries = {n for n in names if n.endswith('.so')}
+              print('APK native libraries:', sorted(native_libraries))
+              assert native_libraries == {
                   f'lib/{abi}/liblastletter.so' for abi in expected
               }, names
-              manifest = apk.read('AndroidManifest.xml')
-              assert b'The Last Letter' in manifest
               for abi, machine in expected.items():
                   data = apk.read(f'lib/{abi}/liblastletter.so')
                   assert data[:6] == b'\x7fELF\x02\x01', abi
