@@ -358,6 +358,77 @@ void rn_array_free_owned(rn_i64_array *array) {
     rn_array_release(array);
 }
 
+static _Noreturn void rn_history_abort(const char *message) {
+    fprintf(stderr, "Ran step history: %s\n", message);
+    abort();
+}
+
+void rn_history_begin(rn_history *history) {
+    if (!history) rn_history_abort("null history");
+    if (history->active) rn_history_abort("nested transaction");
+    history->watch_count = 0;
+    history->active = 1;
+}
+
+int rn_history_watch(rn_history *history, void *address, size_t size) {
+    if (!history || !history->active || !address || size == 0 || size > 8 || history->watch_count >= 64)
+        rn_history_abort("invalid watched scalar");
+    const size_t index = history->watch_count++;
+    if (history->initialized) {
+        if (index >= history->count || history->addresses[index] != address || history->sizes[index] != size)
+            rn_history_abort("step declarations watch different state");
+    } else {
+        history->addresses[index] = address;
+        history->sizes[index] = size;
+    }
+    memcpy(history->before[index], address, size);
+    return 1;
+}
+
+void rn_history_commit(rn_history *history) {
+    if (!history || !history->active) rn_history_abort("commit without begin");
+    if (history->initialized && history->watch_count != history->count)
+        rn_history_abort("step declarations watch different state");
+    if (!history->initialized) {
+        history->count = history->watch_count;
+        for (size_t i = 0; i < history->count; ++i)
+            memcpy(history->states[0][i], history->before[i], history->sizes[i]);
+        history->initialized = 1;
+    }
+
+    /* A new commit after undo discards the redo branch. */
+    history->transactions = history->cursor;
+    if (history->transactions == 16) {
+        for (size_t state = 0; state < 16; ++state)
+            for (size_t i = 0; i < history->count; ++i)
+                memcpy(history->states[state][i], history->states[state + 1][i], history->sizes[i]);
+        history->transactions = 15;
+        history->cursor = 15;
+    }
+    const size_t next = history->transactions + 1;
+    for (size_t i = 0; i < history->count; ++i)
+        memcpy(history->states[next][i], history->addresses[i], history->sizes[i]);
+    history->transactions = next;
+    history->cursor = next;
+    history->active = 0;
+}
+
+int rn_history_undo(rn_history *history) {
+    if (!history || history->active || history->cursor == 0) return 0;
+    --history->cursor;
+    for (size_t i = 0; i < history->count; ++i)
+        memcpy(history->addresses[i], history->states[history->cursor][i], history->sizes[i]);
+    return 1;
+}
+
+int rn_history_redo(rn_history *history) {
+    if (!history || history->active || history->cursor >= history->transactions) return 0;
+    ++history->cursor;
+    for (size_t i = 0; i < history->count; ++i)
+        memcpy(history->addresses[i], history->states[history->cursor][i], history->sizes[i]);
+    return 1;
+}
+
 struct rn_owned_buffer {
     size_t length;
     int tracked;

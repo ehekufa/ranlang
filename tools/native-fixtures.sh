@@ -8,7 +8,7 @@ run_native_fixtures() {
     native_fixture backend_language_features $'55\ntrue\nfalse\n7\n42\nvertical\n42\n42\n21'
     native_fixture backend_math_time $'3\n2.5\n0\n0\n1\ntrue\ntrue\ntrue'
     native_fixture backend_struct $'3.75\n-2\nhome\ntrue\n1'
-    native_fixture android_aot $'Singularity Android AOT\n42\nПривет, Android!'
+    native_fixture android_aot $'Singularity Android AOT\nstep/undo/redo demo\n41\n42\nПривет, Android!'
     native_fixture array_arguments $'12\n34\n13\n34'
     native_fixture bootstrap_eval_order $'33\n-1\n12\n6\n7\n89'
     native_fixture bootstrap_match $'12\non\ntrue'

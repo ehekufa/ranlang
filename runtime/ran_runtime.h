@@ -58,6 +58,26 @@ void rn_array_retain(rn_i64_array *array);
 void rn_array_release(rn_i64_array *array);
 void rn_array_free(rn_i64_array *array);
 void rn_array_free_owned(rn_i64_array *array);
+
+/* Fixed-capacity scalar history used by Ran `step` blocks. */
+typedef struct {
+    void *addresses[64];
+    size_t sizes[64];
+    unsigned char before[64][8];
+    unsigned char states[17][64][8];
+    size_t count;
+    size_t watch_count;
+    size_t transactions;
+    size_t cursor;
+    int initialized;
+    int active;
+} rn_history;
+void rn_history_begin(rn_history *history);
+int rn_history_watch(rn_history *history, void *address, size_t size);
+void rn_history_commit(rn_history *history);
+int rn_history_undo(rn_history *history);
+int rn_history_redo(rn_history *history);
+
 /* Sole-owner buffer; const pointers are temporary read-only borrows. */
 typedef struct rn_owned_buffer rn_owned_buffer;
 rn_owned_buffer *rn_buffer_create(int64_t length);

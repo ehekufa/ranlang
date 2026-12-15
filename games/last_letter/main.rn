@@ -1,0 +1,277 @@
+import "std:raylib";
+
+fn tile_at(board: [i64], x: i64, y: i64) -> i64 {
+    if (x < 0 || x >= 9 || y < 0 || y >= 7) { return 1; }
+    return board[y * 9 + x];
+}
+
+fn draw_digit(digit: i64, x: i64, y: i64, ink: i64) {
+    let on_top = digit != 1 && digit != 4;
+    let on_upper_left = digit == 0 || digit == 4 || digit == 5 || digit == 6 || digit == 8 || digit == 9;
+    let on_upper_right = digit != 2 && digit != 5 && digit != 6;
+    let on_middle = digit != 0 && digit != 1 && digit != 7;
+    let on_lower_left = digit == 0 || digit == 2 || digit == 6 || digit == 8;
+    let on_lower_right = digit != 2;
+    let on_bottom = digit == 0 || digit == 2 || digit == 3 || digit == 5 || digit == 6 || digit == 8 || digit == 9;
+    if (on_top) { ray_rectangle(x + 4, y, 14, 3, ink); }
+    if (on_upper_left) { ray_rectangle(x, y + 4, 3, 11, ink); }
+    if (on_upper_right) { ray_rectangle(x + 19, y + 4, 3, 11, ink); }
+    if (on_middle) { ray_rectangle(x + 4, y + 14, 14, 3, ink); }
+    if (on_lower_left) { ray_rectangle(x, y + 18, 3, 11, ink); }
+    if (on_lower_right) { ray_rectangle(x + 19, y + 18, 3, 11, ink); }
+    if (on_bottom) { ray_rectangle(x + 4, y + 29, 14, 3, ink); }
+}
+
+fn draw_two_digits(value: i64, x: i64, y: i64, ink: i64) {
+    draw_digit(value / 10, x, y, ink);
+    draw_digit(value - (value / 10) * 10, x + 28, y, ink);
+}
+
+fn draw_parcel(cx: i64, cy: i64, color: i64) {
+    ray_rectangle(cx - 10, cy - 9, 20, 18, color);
+    ray_rectangle(cx - 2, cy - 9, 4, 18, 4126072831);
+    ray_rectangle(cx - 10, cy - 2, 20, 4, 4126072831);
+    ray_rectangle(cx - 3, cy - 12, 6, 4, 3921108735);
+}
+
+fn draw_door(cx: i64, cy: i64, color: i64, lit: bool) {
+    let mut trim = color;
+    if (lit) { trim = 1873190655; }
+    ray_rectangle(cx - 13, cy - 11, 26, 24, 641223423);
+    ray_rectangle(cx - 10, cy - 14, 20, 4, trim);
+    ray_rectangle(cx - 7, cy - 18, 14, 4, trim);
+    ray_rectangle(cx - 3, cy - 22, 6, 4, trim);
+    ray_rectangle(cx - 5, cy - 7, 10, 20, 270084095);
+    ray_rectangle(cx + 2, cy + 2, 2, 2, 3921108735);
+}
+
+fn draw_sled(cx: i64, cy: i64, carrying: bool) {
+    ray_rectangle(cx - 13, cy - 7, 26, 14, 3378269183);
+    ray_rectangle(cx - 8, cy - 11, 16, 5, 4126072831);
+    ray_rectangle(cx - 16, cy + 8, 32, 3, 3921108735);
+    ray_rectangle(cx - 7, cy - 3, 4, 4, 3921108735);
+    ray_rectangle(cx + 3, cy - 3, 4, 4, 3921108735);
+    if (carrying) { draw_parcel(cx, cy - 15, 2008596735); }
+}
+
+fn draw_board(board: [i64], player_x: i64, player_y: i64, delivered: i64, carrying: bool) {
+    let origin_x = 34;
+    let origin_y = 164;
+    let cell = 50;
+    let mut y = 0;
+    while (y < 7) {
+        let mut x = 0;
+        while (x < 9) {
+            let tile = tile_at(board, x, y);
+            let px = origin_x + x * cell;
+            let py = origin_y + y * cell;
+            if (tile == 1) {
+                ray_rectangle(px, py, 48, 48, 641223423);
+                ray_rectangle(px + 4, py + 5, 40, 3, 826694399);
+                ray_rectangle(px + 7, py + 12, 3, 3, 455752447);
+                ray_rectangle(px + 31, py + 27, 4, 4, 455752447);
+            } else if (tile == 2) {
+                ray_rectangle(px, py, 48, 48, 2008596735);
+                ray_rectangle(px + 6, py + 11, 18, 2, 2613825791);
+                ray_rectangle(px + 21, py + 29, 20, 2, 2613825791);
+                ray_rectangle(px + 9, py + 37, 9, 2, 1873190655);
+            } else {
+                ray_rectangle(px, py, 48, 48, 3907179263);
+                ray_rectangle(px + 7 + x * 3, py + 8 + y * 2, 2, 2, 3873229055);
+                ray_rectangle(px + 32 - x * 2, py + 34 - y, 2, 2, 3873229055);
+            }
+            x = x + 1;
+        }
+        y = y + 1;
+    }
+
+    // Three destinations: their lights come on only after delivery.
+    draw_door(origin_x + 7 * cell + 24, origin_y + 1 * cell + 24, 3378269183, delivered >= 1);
+    draw_door(origin_x + 1 * cell + 24, origin_y + 5 * cell + 24, 2008596735, delivered >= 2);
+    draw_door(origin_x + 3 * cell + 24, origin_y + 5 * cell + 24, 3921108735, delivered >= 3);
+
+    // The next parcel is the only pickup that matters; no random drops.
+    if (delivered == 0 && !carrying) { draw_parcel(origin_x + 1 * cell + 24, origin_y + 3 * cell + 24, 3378269183); }
+    if (delivered == 1 && !carrying) { draw_parcel(origin_x + 7 * cell + 24, origin_y + 5 * cell + 24, 2008596735); }
+    if (delivered == 2 && !carrying) { draw_parcel(origin_x + 5 * cell + 24, origin_y + 1 * cell + 24, 3921108735); }
+
+    draw_sled(origin_x + player_x * cell + 24, origin_y + player_y * cell + 24, carrying);
+}
+
+fn draw_panel(turns_left: i64, delivered: i64, carrying: bool, mode: i64) {
+    ray_rectangle(516, 164, 294, 348, 405158143);
+    ray_rectangle(516, 164, 4, 348, 2008596735);
+    ray_text("ROUTE CARD", 540, 182, 16, 4126072831);
+    ray_rectangle(540, 210, 242, 1, 826694399);
+
+    if (delivered == 0 && !carrying) { ray_text("1  /  COLLECT RED LETTER", 540, 228, 13, 3378269183); }
+    else if (delivered == 0) { ray_text("1  /  RED DOOR, EAST", 540, 228, 13, 3378269183); }
+    else if (delivered == 1 && !carrying) { ray_text("2  /  COLLECT BLUE LETTER", 540, 228, 13, 2008596735); }
+    else if (delivered == 1) { ray_text("2  /  BLUE DOOR, WEST", 540, 228, 13, 2008596735); }
+    else if (delivered == 2 && !carrying) { ray_text("3  /  COLLECT GOLD LETTER", 540, 228, 13, 3921108735); }
+    else { ray_text("3  /  GOLD DOOR, SOUTH", 540, 228, 13, 3921108735); }
+
+    ray_text("MINUTES TO MIDNIGHT", 540, 272, 12, 2375985919);
+    draw_two_digits(turns_left, 744, 266, 4126072831);
+    ray_rectangle(540, 310, 242, 5, 270084095);
+    if (turns_left > 0) { ray_rectangle(540, 310, turns_left * 5, 5, 3921108735); }
+
+    ray_text("DOORS LIT", 540, 342, 12, 2375985919);
+    let mut i = 0;
+    while (i < 3) {
+        let x = 540 + i * 34;
+        ray_rectangle(x, 365, 24, 24, 270084095);
+        if (delivered > i) { ray_rectangle(x + 5, 370, 14, 14, 1873190655); }
+        else if (i == delivered && carrying) { ray_rectangle(x + 5, 370, 14, 14, 3921108735); }
+        else { ray_rectangle(x + 5, 370, 14, 14, 826694399); }
+        i = i + 1;
+    }
+    ray_rectangle(540, 408, 242, 1, 826694399);
+    ray_text("ARROWS / WASD   MOVE THE SLED", 540, 426, 11, 4126072831);
+    ray_text("ICE KEEPS YOU SLIDING", 540, 447, 11, 2375985919);
+    ray_text("UNTIL SNOW OR A WALL.", 540, 463, 11, 2375985919);
+    if (mode == 1) { ray_text("A WALL COSTS NO MINUTE.", 540, 488, 10, 1618051327); }
+}
+
+fn draw_title() {
+    ray_rectangle(0, 0, 850, 600, 270084095);
+    ray_rectangle(38, 38, 774, 524, 405158143);
+    ray_rectangle(38, 38, 8, 524, 2008596735);
+    ray_text("NORTH POST   /   31 DECEMBER", 76, 78, 14, 2008596735);
+    ray_text("THE LAST LETTER", 74, 126, 42, 4126072831);
+    ray_text("SHIFT 23:18  -  NORTH CANAL", 78, 184, 16, 3921108735);
+
+    ray_rectangle(78, 234, 330, 1, 826694399);
+    ray_text("Three letters. Three doors.", 78, 258, 18, 4126072831);
+    ray_text("One route before the clock strikes twelve.", 78, 287, 14, 2375985919);
+    ray_text("The canal is frozen in long, fast lanes.", 78, 329, 14, 2375985919);
+    ray_text("On ice, the sled slides until it reaches", 78, 353, 14, 2375985919);
+    ray_text("snow or a wall. Plan the turn, not just the speed.", 78, 377, 14, 2375985919);
+    ray_text("A blocked move costs no time.", 78, 421, 14, 4126072831);
+    ray_text("Each successful move spends one minute.", 78, 445, 14, 4126072831);
+
+    // A small, hand-built route stamp instead of a stock holiday illustration.
+    ray_rectangle(542, 244, 206, 206, 270084095);
+    ray_rectangle(574, 276, 142, 142, 641223423);
+    ray_rectangle(594, 296, 102, 102, 2008596735);
+    ray_rectangle(606, 308, 78, 78, 3907179263);
+    draw_parcel(645, 347, 3378269183);
+    ray_rectangle(627, 391, 36, 3, 3921108735);
+    ray_rectangle(634, 399, 22, 3, 3921108735);
+    ray_text("ROUTE  /  01—03", 574, 466, 12, 4126072831);
+
+    ray_rectangle(78, 500, 670, 1, 826694399);
+    ray_text("ENTER TO START", 78, 519, 16, 3921108735);
+    ray_text("ESC TO QUIT", 650, 523, 12, 2375985919);
+}
+
+fn draw_ending(won: bool, turns_left: i64) {
+    ray_rectangle(0, 0, 850, 600, 270084095);
+    ray_rectangle(70, 130, 710, 340, 405158143);
+    ray_rectangle(70, 130, 5, 340, 2008596735);
+    if (won) {
+        ray_text("DELIVERED BEFORE MIDNIGHT", 112, 178, 28, 3921108735);
+        ray_text("Three windows answer with warm light.", 114, 238, 16, 4126072831);
+        ray_text("Somewhere, the first bell starts early.", 114, 268, 16, 2375985919);
+        ray_text("ROUTE COMPLETE", 114, 328, 13, 1873190655);
+        ray_text("MINUTES TO SPARE", 114, 357, 12, 2375985919);
+        draw_two_digits(turns_left, 270, 349, 1873190655);
+    } else {
+        ray_text("THE CLOCK STRUCK TWELVE", 112, 178, 28, 3378269183);
+        ray_text("One letter is still out in the snow.", 114, 238, 16, 4126072831);
+        ray_text("The town keeps its porch light on.", 114, 268, 16, 2375985919);
+        ray_text("ROUTE INCOMPLETE", 114, 328, 13, 3378269183);
+    }
+    ray_rectangle(114, 405, 622, 1, 826694399);
+    ray_text("ENTER  /  RUN THE ROUTE AGAIN", 114, 425, 14, 3921108735);
+}
+
+fn main() {
+    let board = [
+        1,1,1,1,1,1,1,1,1,
+        1,0,2,2,0,0,0,0,1,
+        1,0,1,1,1,0,1,0,1,
+        1,0,0,0,1,0,1,0,1,
+        1,1,1,0,1,0,0,0,1,
+        1,0,0,0,0,0,1,0,1,
+        1,1,1,1,1,1,1,1,1,
+    ];
+    if !ray_open(850, 600, "The Last Letter - New Year's route", 60) {
+        print("Could not open a Raylib window");
+        return;
+    }
+    defer ray_close();
+
+    let mut mode = 0;
+    let mut player_x = 1;
+    let mut player_y = 1;
+    let mut delivered = 0;
+    let mut carrying = false;
+    let mut turns_left = 42;
+
+    while !ray_should_close() {
+        let key = ray_key_pressed();
+        if (mode == 0 && (key == 257 || key == 32)) {
+            mode = 1;
+            player_x = 1; player_y = 1; delivered = 0; carrying = false; turns_left = 42;
+        } else if ((mode == 2 || mode == 3) && (key == 257 || key == 32)) {
+            mode = 1;
+            player_x = 1; player_y = 1; delivered = 0; carrying = false; turns_left = 42;
+        }
+
+        if (mode == 1) {
+            let mut dx = 0;
+            let mut dy = 0;
+            if (key == 263 || key == 65) { dx = -1; }
+            else if (key == 262 || key == 68) { dx = 1; }
+            else if (key == 265 || key == 87) { dy = -1; }
+            else if (key == 264 || key == 83) { dy = 1; }
+
+            if (dx != 0 || dy != 0) {
+                let nx = player_x + dx;
+                let ny = player_y + dy;
+                if (tile_at(board, nx, ny) != 1) {
+                    player_x = nx; player_y = ny;
+                    // A single move can carry the sled across several ice tiles.
+                    let sliding = tile_at(board, player_x, player_y) == 2;
+                    let mut keep_sliding = sliding;
+                    while (keep_sliding) {
+                        let next_x = player_x + dx;
+                        let next_y = player_y + dy;
+                        if (tile_at(board, next_x, next_y) == 1) {
+                            keep_sliding = false;
+                        } else {
+                            player_x = next_x; player_y = next_y;
+                            if (tile_at(board, player_x, player_y) == 0) { keep_sliding = false; }
+                        }
+                    }
+                    turns_left = turns_left - 1;
+
+                    if (delivered == 0 && !carrying && player_x == 1 && player_y == 3) { carrying = true; }
+                    else if (delivered == 0 && carrying && player_x == 7 && player_y == 1) { carrying = false; delivered = 1; }
+                    else if (delivered == 1 && !carrying && player_x == 7 && player_y == 5) { carrying = true; }
+                    else if (delivered == 1 && carrying && player_x == 1 && player_y == 5) { carrying = false; delivered = 2; }
+                    else if (delivered == 2 && !carrying && player_x == 5 && player_y == 1) { carrying = true; }
+                    else if (delivered == 2 && carrying && player_x == 3 && player_y == 5) { carrying = false; delivered = 3; }
+
+                    if (delivered == 3) { mode = 2; }
+                    else if (turns_left == 0) { mode = 3; }
+                }
+            }
+        }
+
+        ray_begin(270084095);
+        if (mode == 0) { draw_title(); }
+        else if (mode == 1) {
+            ray_text("NORTH POST  /  LAST ROUTE", 34, 38, 15, 2008596735);
+            ray_text("THE LAST LETTER", 34, 61, 27, 4126072831);
+            ray_text("23:18   /   THREE DOORS", 541, 73, 13, 3921108735);
+            draw_board(board, player_x, player_y, delivered, carrying);
+            draw_panel(turns_left, delivered, carrying, mode);
+            ray_text("ONE TURN = ONE MINUTE. ICE IS FAST; SNOW IS WHERE YOU STEER.", 35, 535, 11, 2375985919);
+        } else {
+            draw_ending(mode == 2, turns_left);
+        }
+        ray_end();
+    }
+}

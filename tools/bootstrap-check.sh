@@ -48,6 +48,7 @@ expected=$'bootstrap core\n13\ntyped\ntrue\n12\n5\n8\nupdated\ntrue\ntrue\n31\n1
 expected_cleanup=$'second\nnested\n4\ninner\n99\n7\nbare\n23\n2\n1\n2\n0\n1\n2\n3\narm\nroot'
 expected_float=$'2\n1.5\n1\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\n2.5'
 expected_arrays=$'10\n10\n21\n10\n10\n11\n42\n7'
+expected_step=$'9\ntrue\n4\n5\ntrue\n3\n3\nfalse\n1.5\n5\ntrue\n3\n9\ntrue\n4\n15\n5\n15'
 expected_literals=$'1\n11\n30\n42\n0\n1\n2'
 expected_unicode=$'45\nПривет, 世界 🦀7 ??/'
 expected_time=$'true\ntrue\ntrue'
@@ -93,6 +94,7 @@ compare_fixture "$root/examples/bootstrap_core.rn" "$expected"
 compare_fixture "$root/examples/bootstrap_defer.rn" "$expected_cleanup"
 compare_fixture "$root/examples/bootstrap_f64.rn" "$expected_float"
 compare_fixture "$root/examples/bootstrap_arrays.rn" "$expected_arrays"
+compare_fixture "$root/examples/step_undo.rn" "$expected_step"
 compare_fixture "$root/examples/bootstrap_array_literals.rn" "$expected_literals"
 compare_fixture "$root/examples/bootstrap_unicode.rn" "$expected_unicode"
 # Neither the host compiler's identifier rules nor its source charset matter.

@@ -22,6 +22,19 @@ The [standalone desktop SDK](singularity.md#standalone-desktop-sdk-self-hosted-c
 - UTF-8 source, comments, identifiers, and strings. Identifiers use Unicode 16 alphabetic characters or `_` initially and also accept numeric characters in later positions; names are case-sensitive and not normalized. Malformed UTF-8 is rejected. Generated C uses ASCII identifiers derived from declaration IDs and fixed-width octal escapes for UTF-8 string bytes and `?`, independent of the system compiler's input charset and C trigraph handling. The scanner accepts decimal `i64` (no leading zero except `0`), decimal `f64` with a fraction or exponent, and the string escapes `\\`, `\"`, `\n`, `\r`, `\t`. Raw ASCII control bytes in strings remain unsupported.
 - In each file, top-level bindings and type declarations precede functions. `fn main()` belongs to the entry file. Function signatures support `i64`, `f64`, `bool`, `str`, `[i64]`, or array-free enum parameters and a void, scalar, or array-free enum result. Forward calls and recursion use the collected signatures and emitted prototypes; initializers at global scope may call supported builtins, but not user functions.
 - Typed locals and globals, lexical scopes and mutability, array indexing and assignment, blocks in `if`/`else`, `while`, counted `for`, and `for value in array`, `break`, `continue`, and `return`. `print` handles integers, floats, booleans, and strings. Integer arithmetic uses the checked C runtime, and string equality compares content.
+- An experimental, bounded transaction form is available: `step game { ... }`,
+  followed by `undo game;` or `redo game;`. It snapshots up to 64 mutable scalar
+  bindings (`i64`, `bool`, `f64`) already in scope at the top level of the
+  function. The block and its matching `undo`/`redo` statements must be at
+  function top level. A name can be used by repeated `step` blocks; each keeps
+  up to 16 commits in the current function call, and repeated blocks with the
+  same name must watch the same scalar bindings. Repeated undo/redo traverses that
+  timeline; a new commit after undo discards the redo branch, and the oldest
+  entry is dropped when the limit is reached. Arrays, struct fields, mutations hidden inside called
+  functions, I/O and other external effects are not captured; control flow may
+  not leave a step with `return`, `break` or `continue`. This is state snapshot
+  undo/redo, not event recording or deterministic replay. See
+  [`step_undo.rn`](../examples/step_undo.rn).
 - `if`, `else if`, and `while` accept a `bool` condition with or without outer
   parentheses: `if ready { ... }` and `if (ready) { ... }` both work. Body braces
   are required. Parentheses still group expressions (`if (a || b) && c { ... }`).

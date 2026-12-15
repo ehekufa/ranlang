@@ -99,6 +99,10 @@ def stage(inputs, output, commit):
                             shutil.copyfileobj(raw, compressed)
                 else:
                     shutil.copyfile(source, dest)
+        example = Path(__file__).resolve().parents[1] / 'examples' / 'step_undo.rn'
+        if not example.is_file():
+            raise ValueError(f'missing Ran step demo source: {example}')
+        shutil.copyfile(example, payload / 'step-undo-example.rn')
         (payload / 'COMMIT.txt').write_text(commit + '\n', encoding='ascii')
         checksums = [f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}'
                      for p in sorted(payload.iterdir())]

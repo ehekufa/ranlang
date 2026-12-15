@@ -733,4 +733,4 @@ jobs:
           cd "$RUNNER_TEMP/payload"
           [[ $(cat COMMIT.txt) == "$CANDIDATE_SHA" ]]
           sha256sum -c SHA256SUMS
-          gh release upload "$TAG" COMMIT.txt SHA256SUMS ./*.tar.gz ./*.apk ./*.vsix
+          gh release upload "$TAG" COMMIT.txt SHA256SUMS ./*.tar.gz ./*.apk ./*.vsix ./*.rn

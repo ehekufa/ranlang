@@ -30,7 +30,8 @@ or a release.
 | Use just the compiler | `singularity-sdk-{linux-x64,windows-x64,macos}.tar.gz` |
 | Use the compiler on C_OS / Alpine x86-64 | `singularity-sdk-c-os-x86_64.tar.gz` (includes a Ran demo executable) |
 | Use the 32-bit Linux compiler | `singularity-sdk-linux-i686.tar.gz` (supported through 2027-03-09) |
-| Run the Android console demo | `singularity-android-aot-debug.apk` |
+| Run the Android console demo (including `step`/`undo`/`redo`) | `singularity-android-aot-debug.apk` |
+| Compile the standalone undo/redo example | `step-undo-example.rn` |
 | Install editor highlighting | `ran-lang.vsix` |
 
 Cloudline desktop archives include the SDK. The macOS archive is **SDK

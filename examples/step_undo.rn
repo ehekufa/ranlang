@@ -1,0 +1,45 @@
+fn main() {
+    let mut score: i64 = 3;
+    let mut running: bool = false;
+    let mut speed: f64 = 1.5;
+
+    step game {
+        score = score + 2;
+        running = true;
+        speed = speed * 2.0;
+    }
+    step game {
+        score = score + 4;
+        speed = speed + 1.0;
+    }
+
+    print(score);
+    print(running);
+    print(speed);
+    undo game;
+    print(score);
+    print(running);
+    print(speed);
+    undo game;
+    print(score);
+    print(running);
+    print(speed);
+    redo game;
+    print(score);
+    print(running);
+    print(speed);
+    redo game;
+    print(score);
+    print(running);
+    print(speed);
+    undo game;
+    step game {
+        score = score + 10;
+    }
+    redo game;
+    print(score);
+    undo game;
+    print(score);
+    redo game;
+    print(score);
+}

@@ -64,6 +64,9 @@ let mut task_bytes = alloc_array(1000000);
 let mut param_count = 0;
 let mut scope_base = 0;
 let mut loop_depth = 0;
+let mut step_count = 0;
+let mut step_active = false;
+let mut step_names = alloc_array(1072);
 let mut return_type = 0;
 let mut has_return = false;
 let mut has_text = false;
@@ -2285,6 +2288,90 @@ fn condition() {
     require(2, ty, offset);
 }
 
+fn step_history_name(id: i64) { emit("rn_history_"); decimal(id); }
+
+fn step_ahead(ending: i64) -> bool {
+    let first = scan.first;
+    let pos = scan.pos;
+    let kind = scan.kind;
+    next();
+    let named = scan.kind == 256;
+    if (named) { next(); }
+    let found = named && scan.kind == ending;
+    scan.first = first; scan.pos = pos; scan.kind = kind;
+    return found;
+}
+
+fn step_lookup(s: i64, e: i64) -> i64 {
+    let mut i = 0;
+    while (i < step_count) {
+        let row = i * 67;
+        if (same(s, e, step_names[row], step_names[row + 1])) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fn step_tail(depth: i64) {
+    let offset = scan.first;
+    if (depth != 1 || amber_body != 0) { fail_at(8, offset); return; }
+    next();
+    if (scan.kind != 256) { fail(2); return; }
+    let name = scan.first;
+    let end = scan.pos;
+    let found = step_lookup(name, end);
+    if (found < 0 && step_count >= 16) { fail_at(3, name); return; }
+    let fresh = found < 0;
+    let mut id = found;
+    if (fresh) {
+        id = step_count;
+        let name_row = id * 67;
+        step_names[name_row] = name;
+        step_names[name_row + 1] = end;
+        step_count = step_count + 1;
+    }
+    let name_row = id * 67;
+    next();
+    if (scan.kind != 123) { fail(2); return; }
+    if (fresh) { emit("rn_history rn_history_"); decimal(id); emit(" = {0};\n"); }
+    emit("rn_history_begin(&"); step_history_name(id); emit(");\n");
+    let mut slot = 0;
+    let mut watched = 0;
+    while (slot < vars && problem == 0) {
+        let row = slot * 5;
+        let ty = variables[row + 2];
+        let mutable = variables[row + 3] != 0;
+        if (mutable && (ty == 1 || ty == 2 || ty == 6)) {
+            if (watched >= 64) { fail_at(3, name); return; }
+            if (fresh) { step_names[name_row + 2 + watched] = slot; }
+            else if (step_names[name_row + 2 + watched] != slot) { fail_at(8, name); return; }
+            watched = watched + 1;
+            emit("(void)rn_history_watch(&"); step_history_name(id); emit(", &");
+            binding_name(slot); emit(", sizeof("); binding_name(slot); emit("));\n");
+        }
+        slot = slot + 1;
+    }
+    if (fresh) { step_names[name_row + 66] = watched; }
+    else if (step_names[name_row + 66] != watched) { fail_at(8, name); return; }
+    step_active = true;
+    block(depth + 1);
+    step_active = false;
+    emit("rn_history_commit(&"); step_history_name(id); emit(");\n");
+}
+
+fn history_action(depth: i64, undoing: bool) {
+    let offset = scan.first;
+    if (depth != 1 || amber_body != 0) { fail_at(8, offset); return; }
+    next();
+    if (scan.kind != 256) { fail(2); return; }
+    let id = step_lookup(scan.first, scan.pos);
+    if (id < 0) { fail_at(6, scan.first); return; }
+    next(); need(59);
+    if (undoing) { emit("(void)rn_history_undo(&"); }
+    else { emit("(void)rn_history_redo(&"); }
+    step_history_name(id); emit(");\n");
+}
+
 fn each_index(slot: i64) { emit("rn_each_"); decimal(slot); }
 
 fn each_tail(depth: i64) {
@@ -2615,6 +2702,9 @@ fn statement(depth: i64) {
     let select = word("match");
     let delayed = word("defer");
     let spawning = word("spawn");
+    let stepping = word("step") && step_ahead(123);
+    let undoing = word("undo") && step_ahead(59);
+    let redoing = word("redo") && step_ahead(59);
     if (amber_body != 0 && (printing || select || delayed || spawning)) { fail_at(15, offset); return; }
     if (amber_body != 0) { emit("rn_amber_step();\n"); }
     if (declaration) { binding(DeclMode::Local); }
@@ -2625,12 +2715,15 @@ fn statement(depth: i64) {
     else if (pcall_type != 0 && word("raise")) { raise_tail(offset); }
     else if (pcall_type != 0 && word("try")) { let unused = try_call(false); }
     else if (spawning) { spawn_tail(depth, offset); }
+    else if (stepping) { step_tail(depth); }
+    else if (undoing) { history_action(depth, true); }
+    else if (redoing) { history_action(depth, false); }
     else if (loop) {
         emit("while ("); next(); condition(); emit(") ");
         loop_body(depth + 1);
-    } else if (returning) { return_tail(offset); }
+    } else if (returning) { if (step_active) { fail_at(8, offset); } else { return_tail(offset); } }
     else if (breaking || continuing) {
-        if (loop_depth == 0 || (defer_depth != 0 && loop_depth <= defer_loop_floor)) { fail_at(9, offset); return; }
+        if (step_active || loop_depth == 0 || (defer_depth != 0 && loop_depth <= defer_loop_floor)) { fail_at(9, offset); return; }
         emit_defers(loop_defers[loop_depth - 1]);
         copy(); next(); need(59); emit(";\n");
     } else if (printing) { print_tail(offset); }
@@ -2888,6 +2981,7 @@ fn function(prototype: bool, staged: bool) {
         match_slots = 0;
         eval_slots = 0;
         array_temp_count = 0;
+        step_count = 0;
         in_body = true;
         if (staged) { amber_body = id; }
         emit(" "); block(1);
@@ -3563,7 +3657,7 @@ fn main() {
         free(structs); free(classes); free(fields); free(literal_marks); free(optional_struct_emitted); free(optional_enum_emitted);
         free(enums); free(variants); free(variant_types);
         free(match_patterns); free(bound_fields); free(match_types);
-        free(match_results); free(has_array); free(eval_types);
+        free(match_results); free(has_array); free(eval_types); free(step_names);
         free(defer_bytes); free(defers); free(loop_defers); free(task_bytes);
     }
     entry_length = argument_into(0, entry_bytes);

@@ -17,7 +17,7 @@ for ((attempt=0; attempt<10; ++attempt)); do
 import sys
 import xml.etree.ElementTree as ET
 texts = [node.attrib.get('text', '') for node in ET.parse(sys.argv[1]).iter('node')]
-expected = ('Singularity Android AOT', '42', 'Привет, Android!', 'Exit status: 0')
+expected = ('Singularity Android AOT', 'step/undo/redo demo', '41', '42', 'Привет, Android!', 'Exit status: 0')
 sys.exit(not any(all(line in text.splitlines() for line in expected) for text in texts))
 PY
     then
