@@ -5,6 +5,9 @@ unsafe extern "C" {
     fn rn_ray_should_close() -> i64;
     fn rn_ray_key_down(key: i64) -> i64;
     fn rn_ray_key_pressed() -> i64;
+    fn rn_ray_mouse_down() -> i64;
+    fn rn_ray_mouse_x() -> i64;
+    fn rn_ray_mouse_y() -> i64;
     fn rn_ray_begin(rgba: i64) -> i64;
     fn rn_ray_end() -> i64;
     fn rn_ray_rectangle(x: i64, y: i64, width: i64, height: i64, rgba: i64) -> i64;
@@ -41,6 +44,9 @@ fn ray_close() { let status = unsafe { rn_ray_close() }; }
 fn ray_should_close() -> bool { return (unsafe { rn_ray_should_close() }) != 0; }
 fn ray_key_down(key: i64) -> bool { return (unsafe { rn_ray_key_down(key) }) != 0; }
 fn ray_key_pressed() -> i64 { return unsafe { rn_ray_key_pressed() }; }
+fn ray_mouse_down() -> bool { return (unsafe { rn_ray_mouse_down() }) != 0; }
+fn ray_mouse_x() -> i64 { return unsafe { rn_ray_mouse_x() }; }
+fn ray_mouse_y() -> i64 { return unsafe { rn_ray_mouse_y() }; }
 fn ray_begin(rgba: i64) -> bool { return (unsafe { rn_ray_begin(rgba) }) != 0; }
 fn ray_end() -> bool { return (unsafe { rn_ray_end() }) != 0; }
 fn ray_rectangle(x: i64, y: i64, width: i64, height: i64, rgba: i64) -> bool {

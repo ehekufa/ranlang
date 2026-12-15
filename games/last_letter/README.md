@@ -28,15 +28,17 @@
 ./singularity run games/last_letter/main.rn --with-raylib
 ```
 
-Или собрать нативный исполняемый файл:
+Для Android APK (требуются Android SDK, NDK и Gradle; поддерживаются arm64 и
+эмулятор x86-64):
 
 ```sh
-./singularity build games/last_letter/main.rn --with-raylib -o last-letter
-./last-letter
+./singularity bootstrap /tmp/last-letter-sdk
+bash tools/package-last-letter-android.sh /tmp/last-letter-sdk ./the-last-letter.apk
 ```
 
 - Enter начинает новую смену или перезапускает игру; Esc закрывает окно.
-- Стрелки или WASD делают по одному ходу за нажатие.
+- На телефоне проведите пальцем в нужном направлении, чтобы сделать ход.
+- На компьютере стрелки или WASD делают по одному ходу за нажатие.
 - Заберите письмо текущего цвета, затем дойдите до двери того же цвета.
 - Доставьте все три письма до того, как часы дойдут до полуночи.
 

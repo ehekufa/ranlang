@@ -77,6 +77,9 @@ int64_t rn_ray_close(void) {
 int64_t rn_ray_should_close(void) { return !ready() || WindowShouldClose(); }
 int64_t rn_ray_key_down(int64_t key) { return ready() && key > 0 && key < 512 && IsKeyDown((int)key); }
 int64_t rn_ray_key_pressed(void) { return ready() ? GetKeyPressed() : 0; }
+int64_t rn_ray_mouse_down(void) { return ready() && IsMouseButtonDown(MOUSE_BUTTON_LEFT); }
+int64_t rn_ray_mouse_x(void) { return ready() ? GetMouseX() : 0; }
+int64_t rn_ray_mouse_y(void) { return ready() ? GetMouseY() : 0; }
 
 int64_t rn_ray_begin(int64_t rgba) {
     if (!ready() || drawing || !color_ok(rgba)) return 0;

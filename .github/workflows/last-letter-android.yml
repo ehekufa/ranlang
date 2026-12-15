@@ -1,0 +1,71 @@
+name: The Last Letter Android APK
+
+on:
+  push:
+    branches: ["arena/**"]
+    paths:
+      - '.github/workflows/last-letter-android.yml'
+      - 'addons/raylib/**'
+      - 'games/last_letter/**'
+      - 'runtime/**'
+      - 'tools/package-last-letter-android.sh'
+      - 'tools/bootstrap-sdk.sh'
+      - 'tools/singularity*'
+      - 'third_party/raylib/**'
+      - 'compiler/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    name: Build and verify The Last Letter APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Bootstrap the Ran SDK and package the game
+        run: |
+          set -euo pipefail
+          ./singularity bootstrap "$RUNNER_TEMP/last-letter-sdk"
+          bash tools/package-last-letter-android.sh "$RUNNER_TEMP/last-letter-sdk" "$RUNNER_TEMP/the-last-letter.apk"
+      - name: Verify APK contains both native architectures
+        run: |
+          python3 - "$RUNNER_TEMP/the-last-letter.apk" <<'PY'
+          import struct
+          import sys
+          import zipfile
+
+          expected = {'arm64-v8a': 183, 'x86_64': 62}
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              names = set(apk.namelist())
+              assert {n for n in names if n.endswith('.so')} == {
+                  f'lib/{abi}/liblastletter.so' for abi in expected
+              }, names
+              manifest = apk.read('AndroidManifest.xml')
+              assert b'The Last Letter' in manifest
+              for abi, machine in expected.items():
+                  data = apk.read(f'lib/{abi}/liblastletter.so')
+                  assert data[:6] == b'\x7fELF\x02\x01', abi
+                  assert struct.unpack_from('<HH', data, 16) == (3, machine), abi
+                  phoff, = struct.unpack_from('<Q', data, 32)
+                  phsize, phnum = struct.unpack_from('<HH', data, 54)
+                  headers = [struct.unpack_from('<IIQQQQQQ', data, phoff + i * phsize) for i in range(phnum)]
+                  assert all(h[7] >= 16384 for h in headers if h[0] == 1), abi
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: the-last-letter-android-apk
+          path: ${{ runner.temp }}/the-last-letter.apk
+          if-no-files-found: error
+          retention-days: 30

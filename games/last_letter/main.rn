@@ -127,7 +127,7 @@ fn draw_panel(turns_left: i64, delivered: i64, carrying: bool, mode: i64) {
         i = i + 1;
     }
     ray_rectangle(540, 408, 242, 1, 826694399);
-    ray_text("ARROWS / WASD   MOVE THE SLED", 540, 426, 11, 4126072831);
+    ray_text("SWIPE / ARROWS / WASD TO MOVE", 540, 426, 11, 4126072831);
     ray_text("ICE KEEPS YOU SLIDING", 540, 447, 11, 2375985919);
     ray_text("UNTIL SNOW OR A WALL.", 540, 463, 11, 2375985919);
     if (mode == 1) { ray_text("A WALL COSTS NO MINUTE.", 540, 488, 10, 1618051327); }
@@ -161,7 +161,7 @@ fn draw_title() {
     ray_text("ROUTE  /  01—03", 574, 466, 12, 4126072831);
 
     ray_rectangle(78, 500, 670, 1, 826694399);
-    ray_text("ENTER TO START", 78, 519, 16, 3921108735);
+    ray_text("TAP OR ENTER TO START", 78, 519, 16, 3921108735);
     ray_text("ESC TO QUIT", 650, 523, 12, 2375985919);
 }
 
@@ -183,7 +183,7 @@ fn draw_ending(won: bool, turns_left: i64) {
         ray_text("ROUTE INCOMPLETE", 114, 328, 13, 3378269183);
     }
     ray_rectangle(114, 405, 622, 1, 826694399);
-    ray_text("ENTER  /  RUN THE ROUTE AGAIN", 114, 425, 14, 3921108735);
+    ray_text("TAP OR ENTER  /  RUN THE ROUTE AGAIN", 114, 425, 14, 3921108735);
 }
 
 fn main() {
@@ -208,9 +208,41 @@ fn main() {
     let mut delivered = 0;
     let mut carrying = false;
     let mut turns_left = 42;
+    let mut touch_was_down = false;
+    let mut touch_start_x = 0;
+    let mut touch_start_y = 0;
+    let mut touch_last_x = 0;
+    let mut touch_last_y = 0;
 
     while !ray_should_close() {
-        let key = ray_key_pressed();
+        let mut key = ray_key_pressed();
+        let touch_down = ray_mouse_down();
+        let touch_x = ray_mouse_x();
+        let touch_y = ray_mouse_y();
+        if (touch_down && !touch_was_down) {
+            touch_start_x = touch_x;
+            touch_start_y = touch_y;
+        }
+        if (touch_down) {
+            touch_last_x = touch_x;
+            touch_last_y = touch_y;
+        } else if (touch_was_down) {
+            let swipe_x = touch_last_x - touch_start_x;
+            let swipe_y = touch_last_y - touch_start_y;
+            let mut abs_x = swipe_x;
+            let mut abs_y = swipe_y;
+            if (abs_x < 0) { abs_x = 0 - abs_x; }
+            if (abs_y < 0) { abs_y = 0 - abs_y; }
+            if (mode == 0 || mode == 2 || mode == 3) { key = 257; }
+            else if (abs_x > abs_y && abs_x > 24) {
+                if (swipe_x < 0) { key = 263; }
+                else { key = 262; }
+            } else if (abs_y > 24) {
+                if (swipe_y < 0) { key = 265; }
+                else { key = 264; }
+            }
+        }
+        touch_was_down = touch_down;
         if (mode == 0 && (key == 257 || key == 32)) {
             mode = 1;
             player_x = 1; player_y = 1; delivered = 0; carrying = false; turns_left = 42;
